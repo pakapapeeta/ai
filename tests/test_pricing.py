@@ -1,0 +1,46 @@
+import numpy as np
+import pytest
+
+from pricedin import pricing as pr
+from pricedin import theory as th
+
+
+@pytest.fixture(scope="module")
+def world():
+    r = np.random.default_rng(1)
+    n = 3_000_000
+    mu = r.normal(size=n)
+    z = 0.1 * mu + r.standard_t(3, n) / np.sqrt(3)  # 1% signal
+    return r, mu, z, np.repeat(np.arange(300), n // 300)
+
+
+def test_price_from_data_matches_theory(world):
+    r, mu, z, day = world
+    for pull, want in ((np.sign(z), th.price(th.mae(), th.T3)), (np.clip(z, -1, 1), th.price(th.huber(1), th.T3))):
+        k, lo, hi = pr.price(pull, z, mu, day)
+        assert lo < k < hi and k == pytest.approx(want, rel=0.06)
+
+
+def test_a_bad_pilot_does_not_bias_the_price(world):
+    r, mu, z, day = world
+    good = pr.price(np.sign(z), z, mu, day)[0]
+    poor = pr.price(np.sign(z), z, 0.5 * mu + r.normal(size=len(mu)), day)[0]
+    assert poor == pytest.approx(good, rel=0.08)
+
+
+def test_bootstrap_is_over_days(world):
+    r, mu, z, day = world
+    m = pr.day_moments(z, mu, day)
+    assert m.shape == (300, 6) and pr.corr2(m.sum(0)) == pytest.approx(np.corrcoef(z, mu)[0, 1] ** 2, rel=1e-9)
+
+
+def test_edges_keep_zero_returns_together():
+    z = np.r_[np.zeros(500), np.linspace(-3, 3, 501)]
+    e = pr.quantile_edges(z, 8)
+    b = np.searchsorted(e, z, side="right")
+    assert len(set(b[:500])) == 1 and (np.diff(e) > 0).all()
+
+
+def test_student_scale():
+    z = 0.7 * np.random.default_rng(0).standard_t(4, 400_000)
+    assert pr.student_scale(z, 4.0) == pytest.approx(0.7, rel=0.01)

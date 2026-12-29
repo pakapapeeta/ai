@@ -17,7 +17,7 @@ clock("reference")
 rows = []
 for K in KS:
     t = th.Tokens.equal_mass(th.T3, K)
-    spec = LossSpec("tokens", edges=t.edges, log_prior=np.log(t.p), readout=np.stack([t.mean, t.h], 1), gain=K ** 0.25)
+    spec = LossSpec("tokens", edges=t.edges, log_prior=np.log(t.p), readout=np.stack([t.mean, t.h], 1), gain=min(0.35, 2.4 / np.sqrt(K)))
     E = curves([Row(spec, "t3")], Ts, **kw)[0]
     rec = {"K": K}
     for j, r in enumerate(("mean", "matched")):

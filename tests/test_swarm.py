@@ -80,3 +80,23 @@ def test_threads_do_not_change_results():
     fs = [swarm.Fit(X, Y, swarm.LossSpec("mse"), X[:50], width=W, steps=30, batch=64, seed=s) for s in range(6)]
     for a, b in zip(swarm.run(fs, 1), swarm.run(fs, 4)):
         assert np.array_equal(a, b)
+
+
+def test_saved_weights_reproduce_the_forecast():
+    f = swarm.Fit(X, Y, swarm.LossSpec("mse"), X[:80], width=W, steps=30, batch=64, seed=1, keep_weights=True)
+    out, w = swarm.run([f])[0]
+    again, = swarm.run([swarm.Fit(X[:1], Y[:1], swarm.LossSpec("mse"), X[:80], width=W, steps=0, batch=1, init=w)])
+    assert np.array_equal(out, again)
+    assert np.abs(swarm.forward(w, X[:80], W, 2)[:, 0] - out[0, :, 0]).max() < 1e-5
+
+
+@pytest.mark.parametrize("K", [1, 6])
+def test_linear_model_without_hidden_layers(K):
+    spec = CASES["tokens"][0] if K == 6 else swarm.LossSpec("mse")
+    out, w = swarm.run([swarm.Fit(X, Y, spec, X[:80], width=W, depth=0, steps=200, batch=400, lr=0.01, keep_weights=True)])[0]
+    lin = X[:80] @ w[:D * K].reshape(D, K) + w[D * K:]
+    if K == 6:
+        lin = 2.0 * lin + PRIOR
+        p = np.exp(lin - lin.max(1, keepdims=True))
+        lin = p / p.sum(1, keepdims=True) @ READ
+    assert np.abs(out[0] - lin).max() < 1e-4

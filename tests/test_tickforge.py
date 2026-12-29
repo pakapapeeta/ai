@@ -35,7 +35,7 @@ def clean(rows):
 
 def test_quality_counters(day):
     d, rows, trd = day
-    assert d.qc["stale"] == 1 and d.qc["crossed"] == 1 and d.qc["late_quote"] == 1
+    assert d.qc["repeated"] == 1 and d.qc["crossed"] == 1 and d.qc["late_quote"] == 1
     assert d.qc["quotes"] == len(clean(rows)) - 1 and d.qc["trades"] == len(trd)
     assert d.qc["tick_e8"] == 10_000_000
 
@@ -87,6 +87,23 @@ def test_mid_path_and_bars(day):
     assert ret[40_000:41_000].sum() == pytest.approx(
         (m[np.searchsorted(t, DAY0 + 250 * 41_000, side="right") - 1]
          - m[np.searchsorted(t, DAY0 + 250 * 40_000, side="right") - 1]) * 1e4, abs=0.05)
+
+
+def test_interleaved_shards_are_put_back_in_order(tmp_path):
+    """The vendor sometimes riffles two recorder shards together, one row from each in turn."""
+    import zipfile
+    book, trades, rows, _ = write_day(tmp_path, 30_000, 3_000, defects=False)
+    run = lambda out: subprocess.run([str(BIN), str(book), str(trades), str(tmp_path / out), "--bars"], check=True, capture_output=True, text=True).stdout
+    assert '"shards":1' in run("a.tf")
+    cut = 21_000
+    a, b, mixed = rows[:cut], rows[cut:], []
+    while a or b:
+        mixed += a[:2] + b[:1]
+        a, b = a[2:], b[1:]
+    with zipfile.ZipFile(book, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("b.csv", "h\n" + "".join(f"{i},{p:.8f},{q:.8f},{r:.8f},{s:.8f},{t},{u}\n" for i, p, q, r, s, t, u in mixed))
+    assert '"shards":2' in run("b.tf")
+    assert (tmp_path / "a.tf").read_bytes() == (tmp_path / "b.tf").read_bytes()
 
 
 def test_no_lookahead(tmp_path):

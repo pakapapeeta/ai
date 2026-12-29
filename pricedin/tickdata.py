@@ -57,6 +57,6 @@ def read_tf(path: str | Path) -> Day:
     mids = take(nm, np.float32, (nm,))
     x = take(n * nf, np.float16, (n, nf))
     bars = take(slices * nb, np.float16, (slices if nb else 0, nb or 8))
-    qc = dict(zip(("day0", "quotes", "trades", "stale", "crossed", "late_quote", "late_trade", "max_gap_ms", "tick_e8"),
+    qc = dict(zip(("day0", "quotes", "trades", "repeated", "crossed", "late_quote", "late_trade", "max_gap_ms", "tick_e8"),
                   (int(v) for v in h[7:16])))
     return Day(x, aux, mids, bars, qc)

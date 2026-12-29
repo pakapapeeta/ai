@@ -20,7 +20,7 @@ if a.quick:
 
 def tokens(law, K):
     t = th.Tokens.equal_mass(law, K)
-    spec = LossSpec("tokens", edges=t.edges, log_prior=np.log(t.p), readout=np.stack([t.mean, t.h], 1), gain=K ** 0.25)
+    spec = LossSpec("tokens", edges=t.edges, log_prior=np.log(t.p), readout=np.stack([t.mean, t.h], 1), gain=0.35)
     return spec, {"mean": t.price(law, "mean"), "matched": t.price(law, "matched")}
 
 

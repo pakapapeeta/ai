@@ -88,6 +88,17 @@ def n_params(D: int, width: int, depth: int, K: int = 1) -> int:
     return sum(a * b + b for a, b in zip(d[:-1], d[1:]))
 
 
+def forward(w: np.ndarray, X: np.ndarray, width: int, depth: int, K: int = 1) -> np.ndarray:
+    """Raw outputs [n, K] of a network from its flat weight vector (NumPy, for small jobs)."""
+    d, k, h = [X.shape[1]] + [width] * depth + [K], 0, X
+    for i, (a, b) in enumerate(zip(d[:-1], d[1:])):
+        h = h @ w[k:k + a * b].reshape(a, b) + w[k + a * b:k + a * b + b]
+        k += a * b + b
+        if i < depth:
+            h = h / (1 + np.exp(-np.clip(h, -60, 60)))
+    return h
+
+
 def run(fits: list[Fit], threads: int | None = None) -> list[np.ndarray]:
     """Forecasts of shape [n_ckpt, Ne, n_read] for every fit (plus weights if kept)."""
     keep, jobs, outs = [], (_Job * len(fits))(), []

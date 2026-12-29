@@ -29,8 +29,8 @@ CASES = {  # name: (noise, predicted price, swarm loss, torch loss, vol)
     "Huber, t3": ("t3", th.price(th.huber(1), th.T3), LossSpec("huber", 1.0), L.Huber("", d=1.0), 0),
     "Student-t, t3": ("t3", th.price(th.student(3, SC), th.T3), LossSpec("student", 3.0, SC), L.StudentT("", nu=3.0, scale=SC), 0),
     "16 tokens, t3": ("t3", TK.price(th.T3, "matched"),
-                      LossSpec("tokens", edges=TK.edges, log_prior=np.log(TK.p), readout=TK.h[:, None], gain=2.0),
-                      L.TokenCE("", edges=TK.edges, log_prior=np.log(TK.p), readout=TK.h, gain=2.0), 0),
+                      LossSpec("tokens", edges=TK.edges, log_prior=np.log(TK.p), readout=TK.h[:, None], gain=0.35),
+                      L.TokenCE("", edges=TK.edges, log_prior=np.log(TK.p), readout=TK.h, gain=0.35), 0),
 }
 
 
