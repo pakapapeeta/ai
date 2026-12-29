@@ -314,6 +314,7 @@ def followups() -> dict:
             )
             g = np.mean([r["gain"] for r in s], 0)
             n[f"lat_first_{tag}"], n[f"lat_last_{tag}"] = sign(g[0]), sign(g[-1])
+            n[f"lat_second_{tag}"], n[f"lat_behind_{tag}"] = sign(g[1]), pct(-g[-1])
     if have("market_rawflow"):
         rows = R("market_rawflow")["rows"]
         base = {(r["network"], r["symbol"]): np.array(r["ic"]) for r in rows if r["choice"] == "squared error"}
@@ -345,6 +346,13 @@ def followups() -> dict:
                 for q, key in (("kappa", "k"), ("measured", "m")):
                     v = [r[q] for r in one if r[q]]
                     n[f"{tag}_{key}_{slug(c)}"] = f"{np.exp(np.mean(np.log(v))):.1f}" if v else "n/a"
+    if have("market_tails"):
+        ic = {(r["symbol"], r["h"], r["choice"], r["part"]): r["ic"] for r in R("market_tails")["rows"]}
+        for c, tag in (("Huber", "huber"), ("direction only", "dir")):
+            for h in (10, 30, 60):
+                for part in ("body", "excess"):
+                    v = [ic[k] / ic[k[0], h, "squared error", part] - 1 for k in ic if k[1:] == (h, c, part)]
+                    n[f"tail_{tag}_{part}_{h}"] = pct(-np.mean(v))
     if have("market_rates"):
         r = R("market_rates")["rows"]
         n["rates_max"] = pct(

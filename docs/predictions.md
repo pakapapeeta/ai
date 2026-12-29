@@ -148,7 +148,10 @@ median, which is nothing. With all the data it is too kind by <!--n:off_ridge_0-
 [`market_diagnose.py`](../experiments/market_diagnose.py) measures the alignment again, on the same training
 days, with networks in place of ridge. Now the formula is right with all the data (<!--n:kind_network_0-->−0.2%<!--/n-->) and too
 harsh with a 64th (<!--n:kind_network_6-->−2.1%<!--/n-->). A network that has seen more data has learned finer functions of its
-inputs, and those are where labels disagree. The network alignment also sees the failure of absolute error
+inputs, and those are where labels disagree. For robust losses they disagree about large moves
+([`market_tails.py`](../experiments/market_tails.py)): at 60 seconds Huber trails squared error by
+<!--n:tail_huber_body_60-->3%<!--/n--> in its correlation with the part of a return inside two standard deviations, and by
+<!--n:tail_huber_excess_60-->38%<!--/n--> with the part beyond. The network alignment also sees the failure of absolute error
 coming, at <!--n:AN_10_absolute_error-->0.58<!--/n--> for 10 seconds where ridge said <!--n:A_10_absolute_error-->0.96<!--/n-->.
 
 ![Alignment from ridge fits small samples, alignment from networks fits large ones](../figures/alignment.png)
