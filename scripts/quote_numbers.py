@@ -70,12 +70,41 @@ def readouts() -> dict:
                 line = slug(r["line"])
                 n[f"ro_{k}_{line}"], n[f"rt_{k}_{line}"] = f"{r['measured']:.2f}", f"{r['predicted']:.2f}"
             n[f"axis_{k}_lo"], n[f"axis_{k}_hi"] = pct(min(d["one_axis"])), pct(max(d["one_axis"]))
+            v = {r["line"]: r for r in d["rows"]}
+            for q, tag in (("measured", "gap"), ("predicted", "gapt")):  # what choosing the right readout is worth
+                n[f"{tag}_{k}"] = f"{v['tokens, matched'][q] / v['tokens, expected value'][q]:.2f}"
     if (ROOT / "results" / "synth_tokens.json").exists():
         for r in R("synth_tokens")["rows"]:
             for q in ("mean", "matched"):
                 n[f"tok{r['K']}_{q}_theory"], n[f"tok{r['K']}_{q}"] = (
                     f"{r[q][x]:.2f}" for x in ("predicted", "measured")
                 )
+    return n
+
+
+def vocabulary() -> dict:
+    """Start-up cost of a token vocabulary, by signal per token r = T x SNR / K."""
+    if not (ROOT / "results" / "synth_vocabulary.json").exists():
+        return {}
+    d, n, lost = R("synth_vocabulary"), {}, {}
+    for r in d["lab"].values():
+        q = np.array(r["quality"])
+        for i, K in enumerate(d["tokens"][1:], 1):
+            for t, v in zip(d["teff"], 1 - q[i] / q[0]):
+                lost.setdefault(t / K, []).append(v)
+    n |= {f"vocab_lo_{r:g}": pct(min(v)) for r, v in lost.items() if r >= 1}
+    n |= {f"vocab_hi_{r:g}": pct(max(v)) for r, v in lost.items() if r >= 1}
+    n["vocab_worst"] = pct(max(max(v) for v in lost.values()))
+    for name, tag in (("features", "vf"), ("raw flow", "vr")):
+        n |= {f"{tag}_{p['r']:g}": pct(-p["miss"]).replace("-", "−") for p in d["markets"][name]}
+    t = R("synth_tokens")
+    miss = {r["K"]: r["matched"]["missed"] for r in t["rows"]}
+    for i, tag in ((0, "first"), (-1, "last")):
+        n |= {f"tok{K}_{tag}": pct(miss[K][i]) for K in (16, 256)} | {f"tokmse_{tag}": pct(t["squared_error"][i])}
+    cells = R("market_measured_prices")["curves"]
+    for h in (10, 60):  # non-overlapping samples that 1,024 tokens need, r = 4, at the average SNR of the ten markets
+        r2 = np.array([max(c["ic"][0]) ** 2 for k, c in cells.items() if k.endswith(f"|{h}")])
+        n[f"need_1024_{h}"] = f"{float(f'{4 * 1024 / np.mean(r2 / (1 - r2)):.1g}'):,.0f}"
     return n
 
 
@@ -335,7 +364,7 @@ def followups() -> dict:
     return n
 
 
-SECTIONS = [synthetic, architectures, readouts, market, followups]
+SECTIONS = [synthetic, architectures, readouts, vocabulary, market, followups]
 
 
 def collect() -> dict:

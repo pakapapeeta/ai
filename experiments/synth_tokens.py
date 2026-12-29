@@ -1,4 +1,8 @@
-"""How many tokens, and how should a tokenised model be read? Fat-tailed labels, 2% signal."""
+"""How many tokens, and how should a tokenised model be read? Fat-tailed labels, 2% signal.
+
+Many tokens turn out to have a start-up cost that no efficiency argument contains: with little
+data the network has yet to learn what each token means. The curves are saved to show it.
+"""
 
 import numpy as np
 from common import Clock, args, measure, save, tuned
@@ -31,6 +35,7 @@ for K in KS:
         c, best = tuned(E[..., j])
         k, lo, hi = measure(Ts, ref, c)
         rec[r] = {"predicted": t.price(th.T3, r), "measured": k, "lo": lo, "hi": hi, "lr": [LRS[i] for i in best]}
+        rec[r]["missed"] = c.mean(1)
     rows.append(rec)
     clock(
         f"K={K:3d}  mean {rec['mean']['predicted']:.2f} -> {rec['mean']['measured']:.2f}   matched {rec['matched']['predicted']:.2f} -> {rec['matched']['measured']:.2f}  lr {rec['matched']['lr']}"
@@ -43,4 +48,8 @@ fine = [
     }
     for K in (2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 512)
 ]
-save("synth_tokens", {"rows": rows, "theory": fine, "fisher": th.T3.fisher * th.T3.var}, a.quick)
+save(
+    "synth_tokens",
+    {"T": Ts, "squared_error": ref.mean(1), "rows": rows, "theory": fine, "fisher": th.T3.fisher * th.T3.var},
+    a.quick,
+)

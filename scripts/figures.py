@@ -80,8 +80,8 @@ def logticks(ax, which, ticks, fmt=compact):
     a.set_minor_formatter(NullFormatter())
 
 
-def dots(ax, x, y, c, **k):
-    ax.plot(x, y, "o", ms=k.pop("ms", 7), mfc=c, mec=PAPER, mew=k.pop("mew", 1.5), **k)
+def dots(ax, x, y, c, marker="o", **k):
+    ax.plot(x, y, marker, ms=k.pop("ms", 7), mfc=c, mec=PAPER, mew=k.pop("mew", 1.5), **k)
 
 
 def out(fig, name):
@@ -229,33 +229,94 @@ def prices():
 
 def readout():
     d, t = load("synth_readout"), load("synth_tokens")
-    fig, (a, b) = plt.subplots(1, 2, figsize=(9.8, 3.7), gridspec_kw={"wspace": 0.26})
-    K = [v["K"] for v in t["theory"]]
+    fig, (a, b, e) = plt.subplots(1, 3, figsize=(13.2, 3.8), gridspec_kw={"wspace": 0.3, "width_ratios": [1.25, 1, 1]})
+    theory = [v for v in t["theory"] if v["K"] <= 256]
+    K = [v["K"] for v in theory]
     for key, c, name in (("matched", BLUE, "matched readout"), ("mean", ORANGE, "expected value")):
-        a.plot(K, [v[key] for v in t["theory"]], color=c, lw=1.5, ls=(0, (5, 3)))
+        a.plot(K, [v[key] for v in theory], color=c, lw=1.5, ls=(0, (5, 3)))
         v = np.array([(r["K"], r[key]["measured"], r[key]["lo"], r[key]["hi"]) for r in t["rows"]], float)
-        a.vlines(v[:, 0] * (1.03 if key == "mean" else 0.97), v[:, 2], v[:, 3], color=c, alpha=0.35, lw=1.3)
-        dots(a, v[:, 0] * (1.03 if key == "mean" else 0.97), v[:, 1], c)
-        a.text(290, t["theory"][-2][key], f"{name},\nlinear theory", fontsize=8.3, color=INK2, va="center")
+        x = v[:, 0] * (1.03 if key == "mean" else 0.97)
+        a.vlines(x, v[:, 2], v[:, 3], color=c, alpha=0.35, lw=1.3)
+        dots(a, x, v[:, 1], c)
+        a.text(310, theory[-1][key], f"{name},\nlinear theory", fontsize=8.3, color=INK2, va="center")
     a.set_xscale("log")
     logticks(a, "x", [2, 4, 8, 16, 32, 64, 128, 256], lambda v, _: f"{v:g}")
-    a.set_xlim(1.8, 900)
-    a.set_ylim(0.9, 2.3)
+    a.set_xlim(1.8, 1100)
+    a.set_ylim(0.9, 2.6)
     a.set_xlabel("number of tokens")
     a.set_ylabel("price, relative to squared error")
     title(a, "Networks ignore the readout trap", "dots: trained networks, both readouts")
     for (model, m), c in zip(d["models"].items(), (GRAY, BLUE)):
         b.plot(d["T"], m["one_axis"], color=c)
         dots(b, d["T"], m["one_axis"], c)
-        b.text(d["T"][-1] * 1.12, m["one_axis"][-1], model.replace(" ", "\n", 1), fontsize=8.5, color=INK2, va="center")
+        b.text(d["T"][-1] * 1.15, m["one_axis"][-1], model.replace(" ", "\n", 1), fontsize=8.5, color=INK2, va="center")
     b.set_xscale("log")
-    b.set_xlim(d["T"][0] * 0.8, d["T"][-1] * 3.4)
+    b.set_xlim(d["T"][0] * 0.8, d["T"][-1] * 3.8)
     b.set_ylim(0, 1.05)
-    logticks(b, "x", [2e4, 5e4, 1e5, 2e5, 4e5])
+    logticks(b, "x", [2e4, 1e5, 4e5])
     b.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:.0f}%"))
     b.set_xlabel("training samples")
-    title(b, "Because all outputs learn one direction", "share of the 64 logits' variance along a single axis")
+    title(b, "All outputs learn one direction", "share of 64 logits' variance on a single axis")
+    curves = [("squared error", t["squared_error"], GRAY)]
+    curves += [
+        (f"{r['K']} tokens", r["matched"]["missed"], c)
+        for r in t["rows"]
+        for k, c in ((16, BLUE), (256, ORANGE))
+        if r["K"] == k
+    ]
+    for _, y, c in curves:
+        e.plot(t["T"], y, color=c)
+        dots(e, t["T"], y, c, ms=6)
+    ends = {"squared error": (6, 3), "16 tokens": (6, -7), "256 tokens": (6, -1)}
+    for name, y, _ in curves:
+        e.annotate(
+            name,
+            (t["T"][-1], y[-1]),
+            xytext=ends[name],
+            textcoords="offset points",
+            fontsize=8.5,
+            color=INK2,
+            va="center",
+        )
+    e.set_xscale("log")
+    e.set_yscale("log")
+    e.set_xlim(t["T"][0] * 0.8, t["T"][-1] * 5)
+    logticks(e, "x", [2e4, 1e5, 4e5])
+    logticks(e, "y", [0.05, 0.1, 0.2, 0.3], lambda v, _: f"{100 * v:.0f}%")
+    e.set_xlabel("training samples")
+    title(e, "Many tokens start late", "share of the true signal missed")
     out(fig, "readout")
+
+
+def vocabulary():
+    d = load("synth_vocabulary")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.4, 4), sharey=True, gridspec_kw={"wspace": 0.1})
+    teff = np.array(d["teff"], float)
+    for K, c, i in zip(d["tokens"][1:], RAMP[1:5], range(1, 5)):
+        for r, ls, mark in zip(d["lab"].values(), ("-", (0, (1, 1.6))), ("o", "s")):
+            q = np.array(r["quality"])
+            y = q[i] / q[0] - 1
+            for ax, x in ((a, teff), (b, teff / K)):
+                ax.plot(x, y, color=c, ls=ls, lw=1.8)
+                dots(ax, x, y, c, ms=5, marker=mark, label=f"{K:,} tokens" if ls == "-" and ax is a else None)
+    for (name, pts), m in zip(d["markets"].items(), ("o", "D")):
+        x, y = np.array([(p["r"], p["miss"]) for p in pts if p["r"] <= 256]).T
+        b.plot(x, y, m, ms=8 if m == "o" else 7, mfc=PAPER, mec=ORANGE, mew=1.8, zorder=5, label=f"order flow, {name}")
+    for ax in (a, b):
+        ax.axhline(0, color=AXIS, lw=1)
+        ax.set_xscale("log")
+        ax.set_ylim(-0.5, 0.06)
+    logticks(a, "x", [100, 1000, 4000])
+    logticks(b, "x", [0.1, 1, 4, 10, 100], lambda v, _: f"{v:g}")
+    a.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:.0f}%".replace("-", "−")))
+    a.set_ylabel("correlation lost to the vocabulary")
+    a.set_xlabel("training samples × signal-to-noise ratio")
+    b.set_xlabel("samples × signal-to-noise ratio, per token")
+    title(a, "Large vocabularies start late", "against five tokens; solid: SNR 0.1, dotted: SNR 0.02")
+    title(b, "Signal per token decides", "the same runs, and 16-token networks on ten markets")
+    a.legend(loc="lower right")
+    b.legend(loc="lower right")
+    out(fig, "vocabulary")
 
 
 def width():
@@ -510,6 +571,7 @@ ALL = {
         regimes,
         prices,
         readout,
+        vocabulary,
         width,
         market_prices,
         market_gains,

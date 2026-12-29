@@ -130,6 +130,7 @@ def run(fits: list[Fit], threads: int | None = None) -> list[np.ndarray]:
     for j, f in zip(jobs, fits):
         assert f.X.ndim == 2 and f.X.shape[1] == f.Xe.shape[1] and len(f.y) == len(f.X)
         assert f.width % 16 == 0, "width must be a multiple of 16"
+        assert f.loss.K <= 1024, "at most 1,024 tokens"
         half = f.X.dtype == np.float16
         dt = np.float16 if half else np.float32
         ck = np.array(f.ckpt if f.ckpt is not None else (f.steps,), dtype=np.int64)
