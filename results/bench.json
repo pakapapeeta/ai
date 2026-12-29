@@ -1,0 +1,8 @@
+{
+ "cpu": "x86_64",
+ "threads": 4,
+ "torch": "2.16.0+cu132",
+ "pytorch, one network at a time": 1391432.0887625976,
+ "pytorch, batched ensemble": 1649976.96021809,
+ "swarm": 5538981.70530287
+}

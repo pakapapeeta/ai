@@ -266,6 +266,7 @@ def scorecard(cells: dict, rows: list) -> dict:
             for w in ("train", "test"):
                 k = f"{r['symbol'].split('USDT')[0]}_{w}"
                 n[f"tick_{k}"], n[f"zero_{k}"] = f"{r[w]['tick_bp']:.1f}", pct(r[w]["zero"]["10"])
+        n |= {f"top1_{k[:3]}": pct(np.mean([r["top_1pct"][k] for r in m])) for k in ("raw", "normalised")}
         z = [r["train"]["zero"]["10"] for r in m]
         n["zero_abs_corr"] = f"{np.corrcoef(z, [lost[r['symbol'].split('USDT')[0]] for r in m])[0, 1]:.2f}".replace(
             "-", "−"
@@ -282,6 +283,7 @@ def followups() -> dict:
                 n[f"{tag}_first_{h}"], n[f"{tag}_last_{h}"] = sign(r[k]["gain"][0]), sign(r[k]["gain"][-1], 1)
                 n[f"{tag}_lo_{h}"], n[f"{tag}_hi_{h}"] = sign(r[k]["lo"][-1], 1), sign(r[k]["hi"][-1], 1)
                 n[f"{tag}_quarter_{h}"] = sign(r[k]["gain"][-3], 1)
+                n[f"{tag}_behind_{h}"] = pct(-r[k]["gain"][-1], 1)
     if have("market_checks"):
         rows = R("market_checks")["rows"]
         pick = lambda h, rung, c, q: np.mean([r[q] for r in rows if (r["h"], r["rung"], r["choice"]) == (h, rung, c)])
@@ -317,11 +319,18 @@ def followups() -> dict:
         base = {(r["network"], r["symbol"]): np.array(r["ic"]) for r in rows if r["choice"] == "squared error"}
         for net, tag in (("mlp", "raw"), ("transformer", "tf")):
             use = [r for r in rows if r["network"] == net and r["choice"] not in ("squared error", "raw returns")]
+            n[f"{tag}_start"] = f"{base[net, 'ETHUSDT'][0]:.3f}" if (net, "ETHUSDT") in base else "?"
             if not use:
                 continue
             k, m = np.log([[r["kappa"], r["measured"]] for r in use if r["measured"]]).T
             n[f"{tag}_count"], n[f"{tag}_corr"] = str(len(k)), f"{np.corrcoef(k, m)[0, 1]:.2f}"
             n[f"{tag}_price_err"] = pct(np.exp(np.median(np.abs(k - m))) - 1)
+            only = [
+                r for r in use if r["choice"] in ("clipped at 3", "direction only", "16 tokens, mean") and r["measured"]
+            ]
+            if len(only) > 2:
+                pair = np.log([[r["kappa"], r["measured"]] for r in only]).T
+                n[f"{tag}_ret_corr"] = f"{np.corrcoef(pair)[0, 1]:.2f}".replace("-", "−")
             ic = lambda r: np.log(np.array(r["ic"]) / np.array(r["predicted"], float))
             null = lambda r: np.log(np.array(r["ic"]) / base[r["network"], r["symbol"]])
             for key, f in (("err", ic), ("null", null)):
@@ -331,6 +340,7 @@ def followups() -> dict:
                 g = np.mean([np.array(r["ic"]) / base[net, r["symbol"]] - 1 for r in one], 0)
                 called = [r["predicted"][0] / base[net, r["symbol"]][0] - 1 for r in one if r["predicted"][0]]
                 n[f"{tag}_small_{slug(c)}"], n[f"{tag}_full_{slug(c)}"] = sign(g[0]), sign(g[-1])
+                n[f"{tag}_gains_{slug(c)}"] = ", ".join(sign(v) for v in g[:-1]) + " and " + sign(g[-1])
                 n[f"{tag}_call_{slug(c)}"] = sign(np.mean(called)) if called else "–"
                 for q, key in (("kappa", "k"), ("measured", "m")):
                     v = [r[q] for r in one if r[q]]
