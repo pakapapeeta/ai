@@ -138,3 +138,17 @@ went from <!--n:tick_ADA_train-->3.4<!--/n--> to <!--n:tick_ADA_test-->1.6<!--/n
 of exactly-zero returns over 10 seconds from <!--n:zero_ADA_train-->57%<!--/n--> to
 <!--n:zero_ADA_test-->25%<!--/n-->. Leaving ADA out lifts the correlation, but only to
 <!--n:ret_corr_no_ada-->0.15<!--/n-->.
+
+### Bias is not a constant
+
+The formula gives each label one alignment A for all sample sizes. Split its errors by sample size and
+that turns out to be its main fault. With a 64th of the data the formula is off by <!--n:kind_ridge_6-->−0.2%<!--/n--> in the
+median, which is nothing. With all the data it is too kind by <!--n:off_ridge_0-->1.7%<!--/n-->.
+
+[`market_diagnose.py`](../experiments/market_diagnose.py) measures the alignment again, on the same training
+days, with networks in place of ridge. Now the formula is right with all the data (<!--n:kind_network_0-->−0.2%<!--/n-->) and too
+harsh with a 64th (<!--n:kind_network_6-->−2.1%<!--/n-->). A network that has seen more data has learned finer functions of its
+inputs, and those are where labels disagree. The network alignment also sees the failure of absolute error
+coming, at <!--n:AN_10_absolute_error-->0.58<!--/n--> for 10 seconds where ridge said <!--n:A_10_absolute_error-->0.96<!--/n-->.
+
+![Alignment from ridge fits small samples, alignment from networks fits large ones](../figures/alignment.png)

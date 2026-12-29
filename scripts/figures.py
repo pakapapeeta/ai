@@ -8,6 +8,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLocator
+from quote_numbers import average_gains
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG = ROOT / "figures"
@@ -332,6 +333,58 @@ def market_prices():
     out(fig, "market_prices")
 
 
+def market_gains():
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.7), gridspec_kw={"wspace": 0.22})
+    other = {"realised-vol label", "shorter horizon", "best label, price path", "best label, path and flow"}
+    marks = {10: "o", 30: "s", 60: "^"}
+    notes = {
+        (0, "best label, path and flow", 10): (8, -4, "left", "best label, 10 s"),
+        (0, "best label, path and flow", 30): (-9, 2, "right", "best label, 30 s"),
+        (0, "best label, path and flow", 60): (-6, -15, "left", "best label, 60 s"),
+        (0, "shorter horizon", 60): (9, -4, "left", "20-second label, 60 s"),
+        (0, "16 tokens, mean", 60): (9, -3, "left", "16 tokens, 60 s"),
+        (-1, "best label, path and flow", 60): (0, -15, "center", "best label, 60 s"),
+        (-1, "shorter horizon", 60): (10, 8, "center", "20-s label, 60 s"),
+        (-1, "realised-vol label", 60): (9, -4, "left", "realised-vol label, 60 s"),
+        (-1, "direction only", 60): (9, -4, "left", "direction only, 60 s"),
+    }
+    for ax, at, lo, hi, step in ((axes[0], 0, -0.2, 0.4, 0.1), (axes[1], -1, -0.15, 0.07, 0.05)):
+        ax.plot([lo, hi], [lo, hi], color=INK2, lw=1.1, zorder=1)
+        ax.axhline(0, color=AXIS, lw=0.9, zorder=0)
+        ax.axvline(0, color=AXIS, lw=0.9, zorder=0)
+        for n, h, x, y, _ in average_gains(load("market_measured_prices")["curves"], at):
+            c = BLUE if n in other else ORANGE
+            ax.plot([x], [y], marks[h], ms=7.5, mfc=c, mec=PAPER, mew=1.1, zorder=3)
+            if (at, n, h) in notes:
+                dx, dy, ha, t = notes[at, n, h]
+                ax.annotate(t, (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, fontsize=8.3, color=INK2)
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ticks = np.arange(np.ceil(lo / step - 1e-9), np.floor(hi / step + 1e-9) + 1) * step
+        for a in (ax.xaxis, ax.yaxis):
+            a.set_major_locator(FixedLocator(ticks))
+            a.set_major_formatter(
+                FuncFormatter(lambda v, _: f"{100 * v:+.0f}%".replace("-", "−") if abs(v) > 1e-9 else "0")
+            )
+        ax.set_aspect("equal")
+        ax.set_xlabel("IC gain the formula called for")
+    axes[0].set_ylabel("IC gain measured")
+    title(axes[0], "With the least data", "2,500 to 3,700 samples, averages over markets")
+    title(axes[1], "With all the data", "0.3 to 1.9 million samples")
+    for c, t in ((BLUE, "label from another outcome"), (ORANGE, "transform of the return")):
+        axes[0].plot([], [], "o", ms=7.5, mfc=c, mec=PAPER, label=t)
+    for h, m in marks.items():
+        axes[0].plot([], [], m, ms=7, mfc=GRAY, mec=PAPER, label=f"{h} s")
+    fig.legend(
+        *axes[0].get_legend_handles_labels(),
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.06),
+        ncols=5,
+        handletextpad=0.2,
+    )
+    out(fig, "market_gains")
+
+
 def market_curves(h=60, choice="best label, path and flow"):
     d = load("market_measured_prices")["curves"]
     keys = [k for k in d if k.endswith(f"|{h}")]
@@ -369,6 +422,37 @@ def market_curves(h=60, choice="best label, path and flow"):
     out(fig, "market_curves")
 
 
+def alignment():
+    d = load("market_measured_prices")["verdict"]["alignment"]
+    fig, ax = plt.subplots(figsize=(6.4, 3.5))
+    ax.axhline(0, color=GRAY, lw=2)
+    for which, c, text in (
+        ("ridge", BLUE, "alignment from ridge\n(registered)"),
+        ("network", ORANGE, "alignment from\nnetworks (after)"),
+    ):
+        k = sorted((int(key.split("|")[1]) for key in d if key.startswith(which)), reverse=True)
+        x, y = [2.0**-v for v in k], [d[f"{which}|{v}"]["too_kind_by"] for v in k]
+        ax.plot(x, y, color=c)
+        dots(ax, x, y, c, ms=6)
+        ax.annotate(
+            text,
+            (1.25, y[-1] - 0.002 * (which == "network")),
+            fontsize=8.5,
+            color=INK2,
+            va="center",
+            annotation_clip=False,
+        )
+    ax.set_xscale("log")
+    ax.set_ylim(-0.03, 0.025)
+    logticks(ax, "x", [1, 1 / 4, 1 / 16, 1 / 64, 1 / 256], lambda v, _: "all" if v > 0.9 else f"1/{1 / v:.0f}")
+    ax.yaxis.set_major_locator(FixedLocator([-0.02, -0.01, 0, 0.01, 0.02]))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:+.0f}%".replace("-", "−") if v else "0"))
+    ax.set_xlabel("share of the training data")
+    ax.set_ylabel("IC called for, minus measured")
+    title(ax, "Bias grows with the data", "median over markets, horizons and twelve choices")
+    out(fig, "alignment")
+
+
 def payoff():
     d = load("market_twostep")
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.7), sharey=True, gridspec_kw={"wspace": 0.1})
@@ -393,7 +477,10 @@ def payoff():
     out(fig, "payoff")
 
 
-ALL = {f.__name__: f for f in (collapse, regimes, prices, readout, width, market_prices, market_curves, payoff)}
+ALL = {
+    f.__name__: f
+    for f in (collapse, regimes, prices, readout, width, market_prices, market_gains, market_curves, alignment, payoff)
+}
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
         ALL[n]()

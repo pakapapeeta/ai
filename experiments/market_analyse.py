@@ -247,38 +247,31 @@ print("\nnot registered:")
 for k in verdict:
     print(f"  {k}: " + json.dumps(verdict[k], default=lambda v: round(float(v), 4)))
 diag = RESULTS / "market_diagnosis.json"
-if diag.exists():  # post hoc: the same formula with better estimates of A and kappa, still from training days
+if diag.exists():
+    # Post hoc: the same formula with the alignment measured by networks instead of ridge (market_diagnose.py),
+    # by how many times the training data was halved. Bias grows as networks learn finer functions.
     g, tally = json.loads(diag.read_text())["cells"], {}
-    VARIANTS = ("registered", "network alignment", "network alignment, noise removed", "and network prices")
-    for which in VARIANTS:
-        for label, group in (
-            ("return-only choices", RETURN_ONLY),
-            ("other outcomes", OTHER_OUTCOME),
-            ("all", RETURN_ONLY + OTHER_OUTCOME),
-        ):
-            e, e0 = [], []
-            for key, c in IC.items():
-                lt = np.log(c["T"].astype(float))
-                base, t0 = extend(lt, c["ic"][0]), np.log(g[key]["T0"])
-                for i, n in enumerate(c["names"]):
-                    if n not in group:
-                        continue
-                    k = g[key]["prices"][n]["price"] if which == VARIANTS[3] else c["kappa"][i]
-                    A = c["A"][i] if which == "registered" else g[key]["A_network"][n]
-                    if which in VARIANTS[2:]:
-                        A = A * base(t0) / base(t0 + np.log(k))
-                    q = A * base(lt + np.log(k))
-                    ok = np.isfinite(q)
-                    e += list(np.log(c["ic"][i][ok] / q[ok]))
-                    e0 += list(np.log(c["ic"][i][ok] / c["ic"][0][ok]))
-            tally[f"{which}|{label}"] = {
-                "median_abs_error": np.median(np.abs(e)),
-                "r2_of_gain": 1 - np.sum(np.square(e)) / np.sum(np.square(e0)),
-                "null": np.median(np.abs(e0)),
-            }
-            t = tally[f"{which}|{label}"]
-            print(
-                f"{which:34s} {label:20s} median error {100 * t['median_abs_error']:.1f}% (null {100 * t['null']:.1f}%), explains {100 * t['r2_of_gain']:.0f}%"
-            )
-    verdict["diagnosis"] = tally
+    left = {}
+    for key, c in IC.items():
+        lt = np.log(c["T"].astype(float))
+        base, halvings = extend(lt, c["ic"][0]), np.round(np.log2(c["T"][-1] / c["T"])).astype(int)
+        for i, n in enumerate(c["names"]):
+            if n in RETURN_ONLY + OTHER_OUTCOME:
+                moved, gain = np.log(base(lt + np.log(c["kappa"][i])) / c["ic"][0]), np.log(c["ic"][i] / c["ic"][0])
+                for t in np.flatnonzero(np.isfinite(moved)):
+                    for which, A in (("ridge", c["A"][i]), ("network", g[key]["A_network"][n])):
+                        left.setdefault((which, int(halvings[t])), []).append((gain[t], moved[t] + np.log(A)))
+    for (which, k), v in sorted(left.items()):
+        y, q = np.array(v).T
+        tally[f"{which}|{k}"] = {
+            "median_abs_error": np.median(np.abs(y - q)),
+            "too_kind_by": np.median(q - y),
+            "r2_of_gain": 1 - np.sum((y - q) ** 2) / np.sum(y**2),
+        }
+        t = tally[f"{which}|{k}"]
+        print(
+            f"alignment from {which:8s} data / {2**k:<4d} median error {100 * t['median_abs_error']:.1f}%, "
+            f"too kind by {100 * t['too_kind_by']:+.1f}%, explains {100 * t['r2_of_gain']:.0f}%"
+        )
+    verdict["alignment"] = tally
 save("market_measured_prices", {"rows": rows, "summary": summary, "curves": IC, "verdict": verdict}, a.quick)

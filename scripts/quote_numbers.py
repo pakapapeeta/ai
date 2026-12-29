@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 R = lambda name: json.loads((ROOT / "results" / f"{name}.json").read_text())
 MD = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 pct = lambda v, d=0: f"{100 * v:.{d}f}%"
+sign = lambda v, d=0: (f"{100 * v:+.{d}f}%" if round(100 * v, d) else f"{0:.{d}f}%").replace("-", "−")
 slug = lambda s: re.sub(r"\W+", "_", s).strip("_").lower()
 
 
@@ -93,7 +94,6 @@ def market() -> dict:
         if v >= 1.95
         else f"{v:.2f}"
     )
-    sign = lambda v, dd=0: ("+" if v >= 0 else "−") + f"{abs(100 * v):.{dd}f}%"
     for key, r in d["summary"].items():
         h, name = key.split("|")
         k = f"{h}_{slug(name)}"
@@ -107,7 +107,7 @@ def market() -> dict:
     losses = ["clipped at 3", "Huber", "direction only", "Student-t", "3 tokens", "16 tokens, mean"]
     pool = lambda q, names, hs=(10, 30, 60): [d["summary"][f"{h}|{m}"][q] for h in hs for m in names]
     n |= {
-        "loss_best_small": sign(max(pool("gain_small", losses)), 1),
+        "loss_best_small": pct(max(pool("gain_small", losses)), 1),
         "loss_best_full": sign(max(pool("gain_full", losses))),
         "loss_worst_full": sign(min(pool("gain_full", losses))),
     }
@@ -164,10 +164,28 @@ def market() -> dict:
         n[f"r2_{k}"], n[f"err_{k}"] = pct(r["r2_of_gain"]).replace("-", "−"), pct(r["median_abs_error"], 1)
     n |= {"sign_right": pct(c["sign_right"]), "sign_right_big": pct(c["sign_right_big"])}
     n |= {"slope": pct(c["slope"], 1), "one_percent": pct(np.exp(0.01 / c["slope"]) - 1)}
-    return n | scorecard(d["curves"], d["rows"], sign)
+    return n | scorecard(d["curves"], d["rows"])
 
 
-def scorecard(cells: dict, rows: list, sign) -> dict:
+def average_gains(cells: dict, i: int) -> list[tuple]:
+    """(choice, horizon, IC gain called for, IC gain measured, markets) at sample size i.
+
+    Averages over the markets where the formula applies, if there are at least five.
+    """
+    out = []
+    for name in next(iter(cells.values()))["names"][1:]:
+        for h in (10, 30, 60) if name not in ("raw returns", "absolute error") else ():
+            both = []
+            for k, c in cells.items():
+                j = c["names"].index(name)
+                if k.endswith(f"|{h}") and c["predicted"][j][i] is not None:
+                    both.append((c["predicted"][j][i] / c["ic"][0][i] - 1, c["ic"][j][i] / c["ic"][0][i] - 1))
+            if len(both) >= 5:
+                out.append((name, h, *(float(v) for v in np.mean(both, 0)), len(both)))
+    return out
+
+
+def scorecard(cells: dict, rows: list) -> dict:
     """Numbers for "How they came out" in docs/predictions.md."""
     at = lambda c, name, i, kind="ic": cells[c][kind][cells[c]["names"].index(name)][i]
     gain = lambda c, name, i, kind="ic": at(c, name, i, kind) / cells[c]["ic"][0][i] - 1
@@ -194,6 +212,19 @@ def scorecard(cells: dict, rows: list, sign) -> dict:
         for tag, kind in (("evp", "predicted"), ("evm", "ic")):  # expected value over matched readout, all the data
             lead = lambda k: at(k, "16 tokens, mean", -1, kind) / at(k, "16 tokens, matched", -1, kind) - 1
             n[f"{tag}_{h}"] = pct(np.mean([lead(k) for k in cells if k.endswith(f"|{h}")]), 1)
+    for i, tag in ((0, "small"), (-1, "full")):
+        for name in next(iter(cells.values()))["names"][1:]:
+            for h in (10, 30, 60):
+                q = [at(k, name, i, "predicted") for k in cells if k.endswith(f"|{h}")]
+                whole = name != "raw returns" and None not in q
+                called = [gain(k, name, i, "predicted") for k in cells if k.endswith(f"|{h}")] if whole else []
+                n[f"call_{tag}_{h}_{slug(name)}"] = sign(np.mean(called)) if whole else "–"
+        x, y = np.array([g[2:4] for g in average_gains(cells, i)]).T
+        n[f"avg_count_{tag}"] = str(len(x))
+        n[f"avg_corr_{tag}"] = f"{np.corrcoef(x, y)[0, 1]:.2f}"
+        n[f"avg_miss_{tag}"], n[f"avg_bias_{tag}"] = (
+            f"{100 * v:.1f}" for v in (np.median(np.abs(y - x)), np.median(x - y))
+        )
     lost = {k.split("USDT")[0]: gain(k, "absolute error", -1) for k in cells if k.endswith("|10")}
     n |= {"abs_10_most": pct(-min(lost.values())), "abs_10_least": pct(-max(lost.values()))}
     choices = {"clipped at 3", "Huber", "direction only", "Student-t", "3 tokens", "16 tokens, mean"}
@@ -216,7 +247,6 @@ def scorecard(cells: dict, rows: list, sign) -> dict:
 def followups() -> dict:
     """Two-step training, delay, placebo, latency, raw flow, diagnosis, rates, width, speed."""
     have, n = lambda f: (ROOT / "results" / f"{f}.json").exists(), {}
-    sign = lambda v, dd=0: ("+" if v >= 0 else "−") + f"{abs(100 * v):.{dd}f}%"
     if have("market_twostep"):
         for h, r in R("market_twostep").items():
             for k, tag in (("path label", "path"), ("two-step", "two"), ("shorter horizon", "short")):
@@ -261,8 +291,16 @@ def followups() -> dict:
             1,
         )
     if have("market_measured_prices"):
-        for k, v in R("market_measured_prices")["verdict"].get("diagnosis", {}).items():
-            n["diag_" + slug(k)], n["diage_" + slug(k)] = pct(v["r2_of_gain"]), pct(v["median_abs_error"], 1)
+        for key, v in R("market_measured_prices")["verdict"].get("alignment", {}).items():
+            which, k = key.split("|")
+            n[f"kind_{which}_{k}"], n[f"off_{which}_{k}"] = sign(v["too_kind_by"], 1), pct(abs(v["too_kind_by"]), 1)
+            n[f"aerr_{which}_{k}"], n[f"ar2_{which}_{k}"] = pct(v["median_abs_error"], 1), pct(v["r2_of_gain"])
+    if have("market_diagnosis"):
+        cells = R("market_diagnosis")["cells"]
+        for h in (10, 30, 60):
+            here = [c for k, c in cells.items() if k.endswith(f"|{h}")]
+            for name in here[0]["A_network"]:
+                n[f"AN_{h}_{slug(name)}"] = f"{np.mean([c['A_network'][name] for c in here]):.2f}"
     if have("bench"):
         b = R("bench")
         n["speed_vs_loop"], n["speed_vs_batched"] = (
