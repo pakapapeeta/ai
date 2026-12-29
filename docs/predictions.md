@@ -68,3 +68,73 @@ Two hidden layers of 64 units, Adam, two passes, learning rate chosen per choice
 on validation days (1 to 20 January 2024). Architecture and passes were picked for squared error
 alone, so the baseline had first pick. Samples are spaced one horizon apart so labels never
 overlap. Intervals resample whole test days.
+
+---
+
+## How they came out
+
+*Added after the measurements. Everything above the line stands as it was committed before them.*
+
+The formula first, since everything rests on it. Over <!--n:law_points-->3,210<!--/n--> combinations of
+market, horizon, choice and sample size its median error is <!--n:law_error-->1.6%<!--/n--> of the IC.
+Assuming that the choice makes no difference gives <!--n:law_null-->2.6%<!--/n-->. It called the direction of
+the change right <!--n:sign_right-->84%<!--/n--> of the time, and <!--n:sign_right_big-->93%<!--/n--> of the
+time when it called for more than 2%. It explains <!--n:law_r2-->52%<!--/n--> of the variation in IC gains.
+Absolute error (see 5) and raw returns (a price too close to zero to place on a curve) are not in these
+figures.
+
+Neither half of the formula does this alone. The price without the alignment explains
+<!--n:r2_all_price-->−9%<!--/n-->, the alignment without the price <!--n:r2_all_alignment-->26%<!--/n-->. And
+they divide the work. For the eight choices that only transform the return, the alignment explains
+<!--n:r2_ret_alignment-->58%<!--/n--> and adding the price changes nothing
+(<!--n:r2_ret_both-->57%<!--/n-->): on these labels a loss is worth at most a quarter more data, and data has
+become cheap. For labels built from other outcomes each half alone is useless
+(<!--n:r2_out_price-->−5%<!--/n--> and <!--n:r2_out_alignment-->−7%<!--/n-->) and both together explain
+<!--n:r2_out_both-->47%<!--/n-->.
+
+Then the six expectations.
+
+1. **Failed.** The log-correlation is <!--n:ret_corr-->−0.11<!--/n-->, far under the bar of 0.7. The median
+   error is <!--n:ret_err-->18%<!--/n-->, inside the bar of 25%. Both had to pass.
+2. **Half right.** With the least data raw returns are the worst choice in <!--n:raw_worst_small-->26<!--/n-->
+   of 30 cells. With all of it they are worst in <!--n:raw_worst_full-->9<!--/n--> and absolute error in
+   <!--n:abs_worst_full-->19<!--/n-->.
+3. **Half right, through a slip of mine.** Direction only loses at LINK and AVAX as expected. It does not
+   win at BTC and ETH: with all the data it ends <!--n:dir_BTC-->4.1%<!--/n--> and <!--n:dir_ETH-->3.2%<!--/n-->
+   behind squared error. I had read κ and forgotten A. The formula uses both, and said
+   <!--n:dirp_BTC-->3.0%<!--/n--> and <!--n:dirp_ETH-->2.8%<!--/n-->.
+4. **Held.** With the least data the path-and-flow label is ahead in <!--n:flow_wins_small-->30<!--/n--> of
+   30 cells, by <!--n:small_10_best_label_path_and_flow-->+7%<!--/n-->,
+   <!--n:small_30_best_label_path_and_flow-->+21%<!--/n--> and
+   <!--n:small_60_best_label_path_and_flow-->+24%<!--/n--> on average at 10, 30 and 60 seconds. With all the
+   data it trails in <!--n:flow_trails_full-->30<!--/n--> of 30, by about 5%.
+5. **Held.** At 10 seconds absolute error ends <!--n:behind_full_10_absolute_error-->26%<!--/n--> behind squared error,
+   where the formula says <!--n:absp_full_10-->3%<!--/n-->. The damage runs from <!--n:abs_10_least-->10%<!--/n-->
+   to <!--n:abs_10_most-->51%<!--/n--> and follows the share of zero returns (correlation
+   <!--n:zero_abs_corr-->−0.80<!--/n--> over the ten markets). "Close to nothing" was too strong, and the
+   share of zeros reaches <!--n:zero_ADA_train-->57%<!--/n--> in ADA, more than the 48% I wrote.
+6. **Failed, and again the formula knew better.** With all the data the expected value beats the matched
+   readout in <!--n:mean_beats_matched-->30<!--/n--> of 30 cells. The formula had called for that in all 30, by
+   <!--n:evp_10-->1.5%<!--/n-->, <!--n:evp_30-->2.4%<!--/n--> and <!--n:evp_60-->4.9%<!--/n--> at the three horizons,
+   and the networks gave <!--n:evm_10-->1.2%<!--/n-->, <!--n:evm_30-->2.5%<!--/n--> and
+   <!--n:evm_60-->5.4%<!--/n-->. Carrying the laboratory result over by hand, I had again left out A.
+
+### Why the first one failed
+
+The bar left no room. Registered prices of the eight return-only choices differ by about
+<!--n:ret_spread-->12%<!--/n-->, and a measured price is uncertain by about <!--n:ret_noise-->12%<!--/n-->. A
+perfect forecast would have reached a correlation of roughly <!--n:ret_best_corr-->0.70<!--/n-->. I should
+have worked that out before writing 0.7.
+
+A price is also a fragile thing to measure on a flat curve. In the upper half of the squared-error curves
+the IC rises by <!--n:slope-->2.7%<!--/n--> when the data grows by a factor of e. One percent of error in the
+IC, or in A, then moves the measured price by <!--n:one_percent-->45%<!--/n-->. Compared on the IC itself
+the same registered numbers do well: over the 240 learning curves of these eight choices, the average gain
+the formula called for and the average gain measured have a correlation of
+<!--n:ret_gain_corr-->0.77<!--/n-->. That comparison was not registered.
+
+And the noise law moved. Coins got dearer over the winter, so ticks shrank against them. In ADA the tick
+went from <!--n:tick_ADA_train-->3.4<!--/n--> to <!--n:tick_ADA_test-->1.6<!--/n--> basis points and the share
+of exactly-zero returns over 10 seconds from <!--n:zero_ADA_train-->57%<!--/n--> to
+<!--n:zero_ADA_test-->25%<!--/n-->. Leaving ADA out lifts the correlation, but only to
+<!--n:ret_corr_no_ada-->0.15<!--/n-->.

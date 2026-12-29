@@ -189,6 +189,63 @@ print(
     f"\nregistered formula over {len(L)} (cell, choice, T) points: median error {100 * verdict['curve']['median_abs_error']:.1f}% of IC, null {100 * verdict['curve']['null_median_abs_error']:.1f}%, "
     f"explains {100 * verdict['curve']['r2_of_gain']:.0f}% of the variation in IC gains, correlation {verdict['curve']['gain_corr']:.2f}"
 )
+# Descriptive, not registered: which way the formula pointed, and how much a sideways shift can tell us.
+big = np.abs(G) > 0.02
+verdict["curve"] |= {
+    "sign_right": np.mean(np.sign(G) == np.sign(N0)),
+    "sign_right_big": np.mean((np.sign(G) == np.sign(N0))[big]),
+    "big_points": int(big.sum()),
+    "slope": np.mean(
+        [
+            np.polyfit(np.log(c["T"][len(c["T"]) // 2 :]), np.log(c["ic"][0][len(c["T"]) // 2 :]), 1)[0]
+            for c in IC.values()
+        ]
+    ),
+}
+for label, group in (("return-only choices", RETURN_ONLY), ("other outcomes", OTHER_OUTCOME)):
+    s = [c for c in rows if c["choice"] in group and np.isfinite(c["measured"])]
+    spread = np.std(np.log([c["kappa"] for c in s]))
+    se = np.array([np.log(c["hi"] / c["lo"]) / 3.29 for c in s])  # from the 90% interval
+    each = []  # one point per learning curve: average log IC gain, registered and measured
+    for c in IC.values():
+        for i, n in enumerate(c["names"]):
+            ok = np.isfinite(c["predicted"][i])
+            if n in group:
+                each.append([np.mean(np.log(v[ok] / c["ic"][0][ok])) for v in (c["predicted"][i], c["ic"][i])])
+    verdict[label] |= {
+        "registered_spread": spread,
+        "measurement_error": np.nanmedian(se),
+        "best_possible_corr": spread / np.hypot(spread, np.nanmedian(se)),
+        "gain_corr": np.corrcoef(np.array(each).T)[0, 1],
+    }
+# Which half of the formula does the work: the price, the alignment, or both?
+verdict["halves"] = {}
+for label, group in (
+    ("return-only choices", RETURN_ONLY),
+    ("other outcomes", OTHER_OUTCOME),
+    ("all", RETURN_ONLY + OTHER_OUTCOME),
+):
+    left = {"neither": [], "price only": [], "alignment only": [], "both": []}
+    for c in IC.values():
+        lt = np.log(c["T"].astype(float))
+        base = extend(lt, c["ic"][0])
+        for i, n in enumerate(c["names"]):
+            if n not in group:
+                continue
+            moved = np.log(base(lt + np.log(c["kappa"][i])) / c["ic"][0])
+            ok = np.isfinite(moved)
+            gain, price, bias = np.log(c["ic"][i] / c["ic"][0])[ok], moved[ok], np.log(c["A"][i])
+            for k, q in (("neither", 0), ("price only", price), ("alignment only", bias), ("both", price + bias)):
+                left[k] += list(gain - q)
+    total = np.sum(np.square(left["neither"]))
+    for k, v in left.items():
+        verdict["halves"][f"{label}|{k}"] = {
+            "median_abs_error": np.median(np.abs(v)),
+            "r2_of_gain": 1 - np.sum(np.square(v)) / total,
+        }
+print("\nnot registered:")
+for k in verdict:
+    print(f"  {k}: " + json.dumps(verdict[k], default=lambda v: round(float(v), 4)))
 diag = RESULTS / "market_diagnosis.json"
 if diag.exists():  # post hoc: the same formula with better estimates of A and kappa, still from training days
     g, tally = json.loads(diag.read_text())["cells"], {}

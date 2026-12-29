@@ -1,0 +1,311 @@
+"""Every number quoted in the README, the docs and the paper comes from results/*.json.
+
+    python scripts/quote_numbers.py           refresh paper/numbers.json and the marked numbers in *.md
+    python scripts/quote_numbers.py --check   fail if any quoted number no longer matches (used in CI)
+
+In Markdown a number is wrapped as  <!--n:key-->4%<!--/n-->  so the text stays readable and
+the value can be rewritten in place.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+R = lambda name: json.loads((ROOT / "results" / f"{name}.json").read_text())
+MD = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+pct = lambda v, d=0: f"{100 * v:.{d}f}%"
+slug = lambda s: re.sub(r"\W+", "_", s).strip("_").lower()
+
+
+def synthetic() -> dict:
+    n = {}
+    d = R("synth_prices")
+    rows = [r for r in d["rows"][1:] if r["measured"]]
+    p, m = np.array([(r["predicted"], r["measured"]) for r in rows]).T
+    err = np.exp(np.abs(np.log(m / p))) - 1
+    n["synth_count"] = str(len(rows))
+    n["synth_median_error"] = pct(np.median(err))
+    n["synth_p90_error"] = pct(np.quantile(err, 0.9))
+    n["synth_logcorr"] = f"{np.corrcoef(np.log(p), np.log(m))[0, 1]:.2f}"
+    for r in d["rows"]:
+        key = slug(f"{r['choice']}_{r['readout']}_{r['law']}")
+        n[f"sp_{key}"], n[f"sm_{key}"] = f"{r['predicted']:.2f}", f"{r['measured']:.2f}"
+    c = R("synth_collapse")
+    e = np.array([np.mean(v["missed"], 1) for v in c["curves"].values()])
+    n["collapse_spread"] = pct(np.exp(np.log(e).std(0).mean()) - 1)
+    n["collapse_first"], n["collapse_last"] = pct(e[:, 0].mean()), pct(e[:, -1].mean(), 1)
+    g = R("synth_regimes")
+    for r in g["loss_vs_snr"]:
+        n[f"robust_at_{r['snr']:g}"] = f"{r['price']:.2f}"
+    for r in g["maps"]:
+        q = np.array(r["missed"], float)
+        n[f"best_batch_{r['snr']:g}"] = f"{r['batch'][int(np.unravel_index(q.argmin(), q.shape)[0])]:.0f}"
+    return n
+
+
+def architectures() -> dict:
+    p, m, n = [], [], {}
+    for f in sorted((ROOT / "results").glob("synth_arch_*.json")):
+        for r in json.loads(f.read_text())["rows"][1:]:
+            if r["measured"]:
+                p.append(r["predicted"])
+                m.append(r["measured"])
+    if p:
+        err = np.exp(np.abs(np.log(np.array(m) / np.array(p)))) - 1
+        n = {"arch_count": str(len(p)), "arch_median_error": pct(np.median(err))}
+    return n
+
+
+def readouts() -> dict:
+    n = {}
+    if (ROOT / "results" / "synth_readout.json").exists():
+        for model, d in R("synth_readout")["models"].items():
+            k = model.split()[0].replace("-", "_")
+            for r in d["rows"]:
+                line = slug(r["line"])
+                n[f"ro_{k}_{line}"], n[f"rt_{k}_{line}"] = f"{r['measured']:.2f}", f"{r['predicted']:.2f}"
+            n[f"axis_{k}_lo"], n[f"axis_{k}_hi"] = pct(min(d["one_axis"])), pct(max(d["one_axis"]))
+    if (ROOT / "results" / "synth_tokens.json").exists():
+        for r in R("synth_tokens")["rows"]:
+            for q in ("mean", "matched"):
+                n[f"tok{r['K']}_{q}_theory"], n[f"tok{r['K']}_{q}"] = (
+                    f"{r[q][x]:.2f}" for x in ("predicted", "measured")
+                )
+    return n
+
+
+def market() -> dict:
+    if not (ROOT / "results" / "market_measured_prices.json").exists():
+        return {}
+    d, n = R("market_measured_prices"), {}
+    x = lambda v: (
+        "n/a"
+        if v is None
+        else "<0.05"
+        if v < 0.05
+        else f"{v:.0f}"
+        if v >= 9.95
+        else f"{v:.1f}"
+        if v >= 1.95
+        else f"{v:.2f}"
+    )
+    sign = lambda v, dd=0: ("+" if v >= 0 else "−") + f"{abs(100 * v):.{dd}f}%"
+    for key, r in d["summary"].items():
+        h, name = key.split("|")
+        k = f"{h}_{slug(name)}"
+        n[f"k_{k}"], n[f"m_{k}"], n[f"A_{k}"] = x(r["kappa"]), x(r["measured"]), f"{r['A']:.2f}"
+        n[f"small_{k}"], n[f"full_{k}"], n[f"ic_{k}"] = (
+            sign(r["gain_small"]),
+            sign(r["gain_full"]),
+            f"{r['ic_full']:.3f}",
+        )
+        n[f"behind_small_{k}"], n[f"behind_full_{k}"] = pct(-r["gain_small"]), pct(-r["gain_full"])
+    losses = ["clipped at 3", "Huber", "direction only", "Student-t", "3 tokens", "16 tokens, mean"]
+    pool = lambda q, names, hs=(10, 30, 60): [d["summary"][f"{h}|{m}"][q] for h in hs for m in names]
+    n |= {
+        "loss_best_small": sign(max(pool("gain_small", losses)), 1),
+        "loss_best_full": sign(max(pool("gain_full", losses))),
+        "loss_worst_full": sign(min(pool("gain_full", losses))),
+    }
+    n |= {f"loss_worst_full_{h}": sign(min(pool("gain_full", losses, (h,)))) for h in (10, 30, 60)}
+    hits = [
+        k
+        for k in (
+            "Huber",
+            "clipped at 3",
+            "realised-vol label",
+            "shorter horizon",
+            "best label, price path",
+            "best label, path and flow",
+        )
+    ]
+    n["avg_err_10_30"] = pct(
+        np.exp(
+            np.median(
+                [
+                    abs(np.log(d["summary"][f"{h}|{m}"]["measured"] / d["summary"][f"{h}|{m}"]["kappa"]))
+                    for h in (10, 30)
+                    for m in hits
+                ]
+            )
+        )
+        - 1
+    )
+    v = d["verdict"]
+    c = v["curve"]
+    n |= {
+        "law_points": f"{c['points']:,}",
+        "law_error": pct(c["median_abs_error"], 1),
+        "law_null": pct(c["null_median_abs_error"], 1),
+    }
+    n |= {"law_r2": pct(c["r2_of_gain"]), "law_corr": f"{c['gain_corr']:.2f}", "cells": str(len(d["curves"]))}
+    for h in (10, 30, 60):  # share of the variance of the return that the best squared-error network explains
+        r2 = [max(c["ic"][0]) ** 2 for k, c in d["curves"].items() if k.endswith(f"|{h}")]
+        n[f"explained_max_{h}"], n[f"explained_min_{h}"] = pct(max(r2), 1), pct(min(r2), 1)
+    for tag, name in (("ret", "return-only choices"), ("out", "other outcomes")):
+        if name in v:
+            n |= {
+                f"{tag}_n": str(v[name]["n"]),
+                f"{tag}_corr": f"{v[name]['log_corr']:.2f}".replace("-", "−"),
+                f"{tag}_err": pct(v[name]["median_error"]),
+                f"{tag}_bias": sign(v[name]["bias"]),
+                f"{tag}_spread": pct(v[name]["registered_spread"]),
+                f"{tag}_noise": pct(v[name]["measurement_error"]),
+                f"{tag}_best_corr": f"{v[name]['best_possible_corr']:.2f}",
+                f"{tag}_gain_corr": f"{v[name]['gain_corr']:.2f}",
+            }
+    for key, r in v["halves"].items():
+        group, half = key.split("|")
+        k = {"r": "ret", "o": "out", "a": "all"}[group[0]] + "_" + half.split()[0]
+        n[f"r2_{k}"], n[f"err_{k}"] = pct(r["r2_of_gain"]).replace("-", "−"), pct(r["median_abs_error"], 1)
+    n |= {"sign_right": pct(c["sign_right"]), "sign_right_big": pct(c["sign_right_big"])}
+    n |= {"slope": pct(c["slope"], 1), "one_percent": pct(np.exp(0.01 / c["slope"]) - 1)}
+    return n | scorecard(d["curves"], d["rows"], sign)
+
+
+def scorecard(cells: dict, rows: list, sign) -> dict:
+    """Numbers for "How they came out" in docs/predictions.md."""
+    at = lambda c, name, i, kind="ic": cells[c][kind][cells[c]["names"].index(name)][i]
+    gain = lambda c, name, i, kind="ic": at(c, name, i, kind) / cells[c]["ic"][0][i] - 1
+    worst = lambda i: [c["names"][int(np.argmin([r[i] for r in c["ic"]]))] for c in cells.values()]
+    n = {
+        "raw_worst_small": str(worst(0).count("raw returns")),
+        "raw_worst_full": str(worst(-1).count("raw returns")),
+        "abs_worst_full": str(worst(-1).count("absolute error")),
+        "flow_wins_small": str(sum(gain(c, "best label, path and flow", 0) > 0 for c in cells)),
+        "flow_trails_full": str(sum(gain(c, "best label, path and flow", -1) < 0 for c in cells)),
+        "mean_beats_matched": str(sum(at(c, "16 tokens, mean", -1) > at(c, "16 tokens, matched", -1) for c in cells)),
+    }
+    for sym, h in (("BTC", 10), ("ETH", 10), ("LINK", 60), ("AVAX", 60)):
+        c = f"{sym}USDT|{h}"
+        n[f"dir_{sym}"], n[f"dirp_{sym}"] = (pct(-gain(c, "direction only", -1, k), 1) for k in ("ic", "predicted"))
+    for h in (10, 30, 60):
+        r = [np.array(c["ic"][0]) for k, c in cells.items() if k.endswith(f"|{h}")]
+        n[f"double_small_{h}"], n[f"double_full_{h}"] = (
+            pct(np.mean([v[i + 1] / v[i] - 1 for v in r]), 1) for i in (0, -2)
+        )
+        n[f"absp_full_{h}"] = pct(
+            -np.mean([gain(k, "absolute error", -1, "predicted") for k in cells if k.endswith(f"|{h}")])
+        )
+        for tag, kind in (("evp", "predicted"), ("evm", "ic")):  # expected value over matched readout, all the data
+            lead = lambda k: at(k, "16 tokens, mean", -1, kind) / at(k, "16 tokens, matched", -1, kind) - 1
+            n[f"{tag}_{h}"] = pct(np.mean([lead(k) for k in cells if k.endswith(f"|{h}")]), 1)
+    lost = {k.split("USDT")[0]: gain(k, "absolute error", -1) for k in cells if k.endswith("|10")}
+    n |= {"abs_10_most": pct(-min(lost.values())), "abs_10_least": pct(-max(lost.values()))}
+    choices = {"clipped at 3", "Huber", "direction only", "Student-t", "3 tokens", "16 tokens, mean"}
+    choices |= {"16 tokens, matched", "best label, return only"}
+    s = [r for r in rows if r["choice"] in choices and r["measured"] and r["symbol"] != "ADAUSDT"]
+    n["ret_corr_no_ada"] = f"{np.corrcoef(*(np.log([r[k] for r in s]) for k in ('kappa', 'measured')))[0, 1]:.2f}"
+    if (ROOT / "results" / "market_describe.json").exists():
+        m = R("market_describe")["rows"]
+        for r in m:
+            for w in ("train", "test"):
+                k = f"{r['symbol'].split('USDT')[0]}_{w}"
+                n[f"tick_{k}"], n[f"zero_{k}"] = f"{r[w]['tick_bp']:.1f}", pct(r[w]["zero"]["10"])
+        z = [r["train"]["zero"]["10"] for r in m]
+        n["zero_abs_corr"] = f"{np.corrcoef(z, [lost[r['symbol'].split('USDT')[0]] for r in m])[0, 1]:.2f}".replace(
+            "-", "−"
+        )
+    return n
+
+
+def followups() -> dict:
+    """Two-step training, delay, placebo, latency, raw flow, diagnosis, rates, width, speed."""
+    have, n = lambda f: (ROOT / "results" / f"{f}.json").exists(), {}
+    sign = lambda v, dd=0: ("+" if v >= 0 else "−") + f"{abs(100 * v):.{dd}f}%"
+    if have("market_twostep"):
+        for h, r in R("market_twostep").items():
+            for k, tag in (("path label", "path"), ("two-step", "two"), ("shorter horizon", "short")):
+                n[f"{tag}_first_{h}"], n[f"{tag}_last_{h}"] = sign(r[k]["gain"][0]), sign(r[k]["gain"][-1], 1)
+                n[f"{tag}_lo_{h}"], n[f"{tag}_hi_{h}"] = sign(r[k]["lo"][-1], 1), sign(r[k]["hi"][-1], 1)
+                n[f"{tag}_quarter_{h}"] = sign(r[k]["gain"][-3], 1)
+    if have("market_checks"):
+        rows = R("market_checks")["rows"]
+        pick = lambda h, rung, c, q: np.mean([r[q] for r in rows if (r["h"], r["rung"], r["choice"]) == (h, rung, c)])
+        for h in (30, 60):
+            n[f"placebo_{h}"] = f"{pick(h, 'full', 'placebo', 'ic'):.4f}"
+            n[f"edge10_{h}"], n[f"edge1_{h}"] = (
+                f"{pick(h, 'full', 'squared error', q):.1f}" for q in ("edge_bp_top_10pct", "edge_bp_top_1pct")
+            )
+            for rung in ("small", "middle", "full"):
+                for c, tag in (
+                    ("best label, path and flow", "flow"),
+                    ("best label, price path", "price"),
+                    ("shorter horizon", "short"),
+                ):
+                    for q, d in (("ic", "0"), ("ic_after_1s", "1"), ("ic_after_3s", "3")):
+                        n[f"late{d}_{tag}_{rung}_{h}"] = sign(
+                            pick(h, rung, c, q) / pick(h, rung, "squared error", q) - 1
+                        )
+    if have("market_latency"):
+        rows = R("market_latency")["rows"]
+        for c, tag in (("best label, price path", "path"), ("shorter horizon", "short")):
+            s = [r for r in rows if r["choice"] == c]
+            m = [r["measured"] for r in s if r["measured"]]
+            n[f"lat_k_{tag}"], n[f"lat_m_{tag}"] = (
+                f"{np.exp(np.mean(np.log(v))):.1f}" for v in ([r["kappa"] for r in s], m)
+            )
+            g = np.mean([r["gain"] for r in s], 0)
+            n[f"lat_first_{tag}"], n[f"lat_last_{tag}"] = sign(g[0]), sign(g[-1])
+    if have("market_rates"):
+        r = R("market_rates")["rows"]
+        n["rates_max"] = pct(
+            max(
+                abs(np.mean([x["wide"] / x["narrow"] - 1 for x in r if (x["h"], x["rung"], x["choice"]) == k]))
+                for k in {(x["h"], x["rung"], x["choice"]) for x in r}
+            ),
+            1,
+        )
+    if have("market_measured_prices"):
+        for k, v in R("market_measured_prices")["verdict"].get("diagnosis", {}).items():
+            n["diag_" + slug(k)], n["diage_" + slug(k)] = pct(v["r2_of_gain"]), pct(v["median_abs_error"], 1)
+    if have("bench"):
+        b = R("bench")
+        n["speed_vs_loop"], n["speed_vs_batched"] = (
+            f"{b['swarm'] / b[k]:.0f}" for k in ("pytorch, one network at a time", "pytorch, batched ensemble")
+        )
+        n["speed_swarm"] = f"{b['swarm'] / 1e6:.1f}"
+    return n
+
+
+SECTIONS = [synthetic, architectures, readouts, market, followups]
+
+
+def collect() -> dict:
+    n = {}
+    for s in SECTIONS:
+        n.update(s())
+    return n
+
+
+def main() -> int:
+    check, n, bad = "--check" in sys.argv, collect(), []
+    for f in MD:
+        if not f.exists():
+            continue
+        text = f.read_text()
+        for k in set(re.findall(r"<!--n:(\w+)-->", text)) - set(n):
+            bad.append(f"{f.name}: unknown number '{k}'")
+        new = re.sub(r"<!--n:(\w+)-->.*?<!--/n-->", lambda m: f"<!--n:{m[1]}-->{n.get(m[1], '?')}<!--/n-->", text)
+        if new != text:
+            if check:
+                bad.append(f"{f.name}: quoted numbers are stale, run scripts/quote_numbers.py")
+            else:
+                f.write_text(new)
+    j = json.dumps(n, indent=1, ensure_ascii=False) + "\n"
+    out = ROOT / "paper" / "numbers.json"
+    if check:
+        if not out.exists() or out.read_text() != j:
+            bad.append("paper/numbers.json is stale, run scripts/quote_numbers.py")
+    else:
+        out.write_text(j)
+    print("\n".join(bad) if bad else f"{len(n)} numbers in step with results/")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
