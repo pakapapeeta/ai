@@ -193,10 +193,11 @@ def _identity(ax, lo, hi, ticks):
     ax.set_aspect("equal")
 
 
-def _points(ax, rows, color, label, marker="o", x="predicted", y="measured", ms=6.5):
+def _points(ax, rows, color, label, marker="o", x="predicted", y="measured", ms=6.5, hollow=False):
     v = np.array([(r[x], r[y], r["lo"], r["hi"]) for r in rows if r[y] and r["lo"] and r["hi"]], float)
     ax.vlines(v[:, 0], v[:, 2], v[:, 3], color=color, alpha=0.3, lw=1.2, zorder=2)
-    ax.plot(v[:, 0], v[:, 1], marker, ms=ms, mfc=color, mec=PAPER, mew=1.0, label=label, zorder=3, ls="none")
+    face, edge, w = (PAPER, color, 1.5) if hollow else (color, PAPER, 1.0)
+    ax.plot(v[:, 0], v[:, 1], marker, ms=ms, mfc=face, mec=edge, mew=w, label=label, zorder=3, ls="none")
 
 
 def prices():
@@ -204,7 +205,8 @@ def prices():
     rows = load("synth_prices")["rows"][1:]
     tok, raw = [r for r in rows if "tokens" in r["choice"]], [r for r in rows if "raw" in r["choice"]]
     _points(a, [r for r in rows if r not in tok and r not in raw], BLUE, "robust and sign losses")
-    _points(a, [r for r in tok if r["readout"] == "matched"], ORANGE, "tokens, cross-entropy")
+    _points(a, [r for r in tok if r["readout"] == "matched"], ORANGE, "tokens, matched readout")
+    _points(a, [r for r in tok if r["readout"] == "mean"], ORANGE, "tokens, expected value", ms=6, hollow=True)
     _points(a, raw, AQUA, "raw returns")
     fam = {
         BLUE: ("other widths and depths", "o", ["mlp_width_16", "mlp_width_256", "mlp_4_layers"]),
@@ -317,33 +319,6 @@ def vocabulary():
     a.legend(loc="lower right")
     b.legend(loc="lower right")
     out(fig, "vocabulary")
-
-
-def width():
-    d = load("synth_width")
-    fig, (a, b) = plt.subplots(1, 2, figsize=(9.6, 3.6), gridspec_kw={"wspace": 0.24})
-    for c, w, i in zip(RAMP[:5], d["widths"], range(5)):
-        for r, ls in zip(d["runs"].values(), ("-", (0, (1, 1.6)))):
-            a.plot(d["teff"], r["missed"][i], color=c, ls=ls, lw=1.8)
-        a.text(d["teff"][-1] * 1.1, d["runs"]["0.3"]["missed"][i][-1], f"{w}", fontsize=8.3, color=INK2, va="center")
-    a.set_xscale("log")
-    a.set_yscale("log")
-    logticks(a, "x", [300, 1000, 3000, 10000, 30000])
-    logticks(a, "y", [0.05, 0.1, 0.2, 0.5], lambda v, _: f"{100 * v:.0f}%")
-    a.set_xlim(200, 60000)
-    a.set_xlabel("training samples × signal-to-noise ratio")
-    a.set_ylabel("share of the true signal missed")
-    title(a, "Five widths, two noise levels", "solid: SNR 0.3, dotted: SNR 0.03")
-    for (s, r), c, m in zip(d["runs"].items(), (BLUE, ORANGE), ("o", "s")):
-        b.plot(np.array(r["budget"]) * float(s), r["best_params"], m, ms=8, mfc=c, mec=PAPER, mew=1.2, label=f"SNR {s}")
-    b.set_xscale("log")
-    b.set_yscale("log")
-    b.set_xlabel("compute (parameters × samples) × signal-to-noise ratio")
-    b.set_ylabel("best number of parameters")
-    logticks(b, "y", d["params"], lambda v, _: compact(round(v, -2)))
-    b.legend(loc="upper left")
-    title(b, "A noisy budget buys a smaller network", "best size for each compute budget")
-    out(fig, "width")
 
 
 SHOW = [
@@ -572,7 +547,6 @@ ALL = {
         prices,
         readout,
         vocabulary,
-        width,
         market_prices,
         market_gains,
         market_curves,
