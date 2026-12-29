@@ -238,8 +238,11 @@ def curves(
 
 
 def envelope(e: np.ndarray) -> np.ndarray:
-    """[..., lrs, seeds] -> tuned risk per seed block, picking one rate per condition on the seed mean."""
-    best = e.mean(-1).argmin(-1)
+    """[..., lrs, seeds] -> tuned risk per seed block, picking one rate per condition on the seed mean.
+
+    A rate at which any seed diverged (NaN) counts as the worst one.
+    """
+    best = np.nan_to_num(e.mean(-1), nan=np.inf).argmin(-1)
     return np.take_along_axis(e, best[..., None, None], axis=-2)[..., 0, :], best
 
 

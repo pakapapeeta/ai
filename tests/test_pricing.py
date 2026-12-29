@@ -68,3 +68,9 @@ def test_a_learning_curve_can_be_extended_past_the_data():
     np.testing.assert_allclose(f(lt[-1] + 1e-9), curve(lt[-1]), rtol=1e-6)
     np.testing.assert_allclose(f(lt[-1] + np.log(10)), curve(lt[-1] + np.log(10)), rtol=0.01)
     assert np.isnan(f(lt[0] - 0.1))
+
+
+def test_affordable_tokens_counts_signal_not_samples():
+    assert pr.affordable_tokens(1_000_000, 0.5) == 250_000
+    assert pr.affordable_tokens(1_000_000, 0.01) == 2525
+    assert pr.affordable_tokens(100_000, 0.01) == 252  # a tenth of the data, a tenth of the vocabulary

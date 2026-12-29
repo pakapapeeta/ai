@@ -17,7 +17,7 @@ from pricedin.swarm import LossSpec
 from pricedin.synth import Row, Teacher, curves
 
 a, clock = args(), Clock()
-KS, SNRS, LRS, seeds = [5, 16, 64, 256, 1024], [0.1, 0.02], [2e-3, 4e-3, 8e-3, 1.6e-2, 3.2e-2], 12
+KS, SNRS, LRS, seeds = [5, 16, 64, 256, 1024], [0.1, 0.02], [1e-3 * 2**k for k in range(7)], 12
 TEFF = [64 * 2**k for k in range(7)]
 if a.quick:
     KS, SNRS, LRS, seeds, TEFF = [5, 16], [0.1], [8e-3], 2, [256, 512]
@@ -43,8 +43,9 @@ def laboratory():
             threads=a.threads,
         )[..., 0]
         # Quality as on market data: correlation with the truth, relative to the five-token network.
-        q = np.sqrt(1 - np.stack([tuned(e)[0].mean(1) for e in E]))
-        out[snr] = {"T": Ts, "loss": q[0] / q - 1, "quality": q}
+        best = [tuned(e) for e in E]
+        q = np.sqrt(1 - np.stack([risk.mean(1) for risk, _ in best]))
+        out[snr] = {"T": Ts, "quality": q, "lr": [[LRS[i] for i in rate] for _, rate in best]}
         clock(f"snr {snr}")
         for K, v in zip(KS[1:], q[1:] / q[0] - 1):
             print(f"  {K:5d} tokens: " + "  ".join(f"r={t / K:.3g}: {100 * x:+.1f}%" for t, x in zip(TEFF, v)))

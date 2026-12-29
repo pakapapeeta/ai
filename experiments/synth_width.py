@@ -14,7 +14,7 @@ from pricedin.synth import Row, Teacher, curves
 
 a, clock = args(), Clock()
 WIDTHS, SNR, seeds = [16, 32, 64, 128, 256], [0.3, 0.03], 10
-TEFF, LRS = [256 * 2**k for k in range(8)], [2e-3, 4e-3, 8e-3, 1.6e-2, 3.2e-2]
+TEFF, LRS = [256 * 2**k for k in range(8)], [1e-3 * 2**k for k in range(7)]
 if a.quick:
     WIDTHS, SNR, seeds, TEFF, LRS = [16, 64], [0.3], 2, [512, 2048], [8e-3]
 te, out = Teacher(hidden=48, linear=0.3, seed=11), {}

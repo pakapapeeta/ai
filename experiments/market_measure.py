@@ -90,7 +90,7 @@ def measure(
                 else (c,)
             ):
                 V[col[name], t, j, s] = mk.corr(f[0][:, C[name].read], z[va])
-        best[:, t] = V[:, t, :, :ns].mean(-1).argmax(-1)
+        best[:, t] = np.nan_to_num(V[:, t, :, :ns].mean(-1), nan=-np.inf).argmax(-1)  # a diverged rate never wins
         # Only the rate chosen on validation days ever sees the test days.
         jobs = [(c, s) for c in C for s in range(ns)]
         net = lambda c: "16 tokens, matched" if c == "16 tokens, mean" and "16 tokens, matched" in C else c

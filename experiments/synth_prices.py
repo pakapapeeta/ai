@@ -12,7 +12,7 @@ from pricedin.swarm import LossSpec
 from pricedin.synth import Row, Teacher, curves
 
 a, clock = args(), Clock()
-SNR, LRS = 0.02, [2e-3, 4e-3, 8e-3, 1.6e-2, 3.2e-2]
+SNR, LRS = 0.02, [1e-3 * 2**k for k in range(7)]
 Ts, seeds = [6400 * 2**k for k in range(8)], 16
 LAWS = {"Gaussian": th.GAUSS, "t5": th.T5, "Laplace": th.LAPLACE, "t3": th.T3, "t2.5": th.unit_t(2.5)}
 if a.quick:

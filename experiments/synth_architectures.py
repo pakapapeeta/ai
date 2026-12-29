@@ -85,65 +85,33 @@ def slow(snr, Ts, seeds, lrs, teacher, **kw):
 
 
 q = a.quick
-T8, T5 = [6400 * 2**k for k in range(2, 4 if q else 8)], [12800 * 2**k for k in range(4 if q else 5)]
+T8, T5 = [6400 * 2**k for k in range(2, 8)], [12800 * 2**k for k in range(4 if q else 5)]
 if q:
     T8 = [6400 * 2**k for k in range(5)]
-ADAM = [8e-3] if q else [2e-3, 4e-3, 8e-3, 1.6e-2, 3.2e-2]
-n = 2 if q else 12
+n, few = (2, 2) if q else (12, 6)
+grid = lambda lo, k: [lo * 2**i for i in range(k)]
+
+
+def mlp(lrs, seeds=n, **kw):
+    """Fast trainer, two-layer or deeper MLPs, SNR 0.02."""
+    lrs = lrs[1:2] if q else lrs
+    return lambda: (T8, lrs, fast(0.02, T8, seeds, lrs, **kw))
+
+
+def net(lrs, teacher, **kw):
+    """PyTorch, SNR 0.05."""
+    lrs = lrs[1:2] if q else lrs
+    return lambda: (T5, lrs, slow(0.05, T5, few, lrs, teacher, steps=200, **kw))
+
+
 SETUPS = {
-    "MLP, width 16": lambda: (T8, ADAM, fast(0.02, T8, n, ADAM, width=16)),
-    "MLP, width 256": lambda: (T8, ADAM, fast(0.02, T8, max(2, n // 2), ADAM[1:4] or ADAM, width=256)),
-    "MLP, 4 layers": lambda: (T8, ADAM, fast(0.02, T8, n, ADAM, depth=4)),
-    "MLP, SGD": lambda: (
-        T8,
-        [0.1, 0.2, 0.4, 0.8, 1.6][: len(ADAM)],
-        fast(0.02, T8, n, [0.1, 0.2, 0.4, 0.8, 1.6][: len(ADAM)], sgd=True),
-    ),
-    "MLP, Muon": lambda: (
-        T5,
-        [0.01, 0.03, 0.1][: len(ADAM)],
-        slow(
-            0.05,
-            T5,
-            max(2, n // 2),
-            [0.01, 0.03, 0.1][: len(ADAM)],
-            Teacher(),
-            opt=Muon,
-            make_net=MLPs,
-            width=32,
-            steps=200,
-        ),
-    ),
-    "GRU": lambda: (
-        T5,
-        [4e-3, 8e-3, 1.6e-2][: len(ADAM)],
-        slow(
-            0.05,
-            T5,
-            max(2, n // 2),
-            [4e-3, 8e-3, 1.6e-2][: len(ADAM)],
-            SequenceTeacher(),
-            make_net=GRUs,
-            width=24,
-            steps=200,
-            n_test=8192,
-        ),
-    ),
-    "Transformer": lambda: (
-        T5,
-        [2e-3, 4e-3, 8e-3][: len(ADAM)],
-        slow(
-            0.05,
-            T5,
-            max(2, n // 2),
-            [2e-3, 4e-3, 8e-3][: len(ADAM)],
-            SequenceTeacher(),
-            make_net=Transformers,
-            width=24,
-            steps=200,
-            n_test=8192,
-        ),
-    ),
+    "MLP, width 16": mlp(grid(4e-3, 5), width=16),
+    "MLP, width 256": mlp(grid(1e-3, 4), seeds=few, width=256),
+    "MLP, 4 layers": mlp(grid(2e-3, 6), depth=4),
+    "MLP, SGD": mlp(grid(0.1, 7), sgd=True),
+    "MLP, Muon": net([0.01, 0.03, 0.1], Teacher(), opt=Muon, make_net=MLPs, width=32),
+    "GRU": net([4e-3, 8e-3, 1.6e-2], SequenceTeacher(), make_net=GRUs, width=24, n_test=8192),
+    "Transformer": net([2e-3, 4e-3, 8e-3], SequenceTeacher(), make_net=Transformers, width=24, n_test=8192),
 }
 for name, f in SETUPS.items():
     key = name.lower().replace(",", "").replace(" ", "_")
@@ -166,6 +134,11 @@ for name, f in SETUPS.items():
                 "lr": [lrs[i] for i in best],
             }
         )
-        print(f"{name:16s} {case:16s} predicted {c[1]:5.2f}  measured {k:5.2f}  [{lo:.2f}, {hi:.2f}]", flush=True)
+        edge = sum(b in (0, len(lrs) - 1) for b in best) if len(lrs) > 1 else 0
+        print(
+            f"{name:16s} {case:16s} predicted {c[1]:5.2f}  measured {k:5.2f}  [{lo:.2f}, {hi:.2f}]"
+            + (f"   rate at the edge of its grid for {edge} of {len(best)} sizes" if edge else ""),
+            flush=True,
+        )
     clock(name)
     save(f"synth_arch_{key}", {"setup": name, "T": Ts, "rows": out}, q)
