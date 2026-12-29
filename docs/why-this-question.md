@@ -56,4 +56,5 @@ Does that survive contact with neural networks trained by Adam? On real order fl
    wins on later days, and by how much.
 
 Number 5 is the one that matters, and the easiest to fool yourself about. The predicted prices
-were therefore committed to this repository before any market model was trained.
+were therefore [committed to this repository](predictions.md) before the choices they describe
+were trained on.

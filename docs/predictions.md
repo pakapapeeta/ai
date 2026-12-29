@@ -1,8 +1,10 @@
 # Registered predictions for real order flow
 
-*Committed before any network was trained on market data. Everything here was computed from
-training days (18 May to 31 December 2023). The test period, 21 January to 30 March 2024, had
-not been scored by anything.*
+*Committed before any of the fourteen alternatives to squared error was trained on, and before
+anything was scored on the test period (21 January to 30 March 2024). The predictions use
+training days only (18 May to 31 December 2023). The one market model trained earlier was the
+squared-error baseline, on three symbols and scored on validation days, to pick the network
+size.*
 
 ## What is being predicted
 
