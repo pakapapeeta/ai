@@ -422,6 +422,32 @@ def market_curves(h=60, choice="best label, path and flow"):
     out(fig, "market_curves")
 
 
+def rawflow(choice="best label, path and flow"):
+    rows = load("market_rawflow")["rows"]
+    get = lambda net, sym, c: next(r for r in rows if (r["network"], r["symbol"], r["choice"]) == (net, sym, c))
+    order = [r["symbol"] for r in rows if r["network"] == "mlp" and r["choice"] == choice]
+    nets = [("mlp", s) for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT") if s in order]
+    nets += [("transformer", r["symbol"]) for r in rows if r["network"] == "transformer" and r["choice"] == choice]
+    fig, axes = plt.subplots(1, len(nets), figsize=(2.95 * len(nets), 3), gridspec_kw={"wspace": 0.3})
+    for ax, key in zip(axes, nets):
+        ref, r = get(*key, "squared error"), get(*key, choice)
+        T = np.array(r["T"])
+        ax.plot(T, ref["ic"], color=GRAY, label="squared error, measured")
+        q = np.array(r["predicted"], float)
+        ax.plot(T, q, color=BLUE, ls=(0, (5, 3)), lw=1.8, label="path-and-flow label, formula")
+        dots(ax, T, r["ic"], ORANGE, ms=6.5, label="path-and-flow label, measured")
+        ax.set_xscale("log")
+        logticks(ax, "x", [3e3, 3e4, 3e5])
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f}"))
+        ax.yaxis.set_major_locator(FixedLocator(np.arange(0, 0.2, 0.02)))
+        title(ax, key[1].split("USDT")[0], {"mlp": "two-layer network", "transformer": "transformer"}[key[0]])
+        ax.text(0.98, 0.05, f"{r['kappa']:.0f}× data", transform=ax.transAxes, fontsize=8.3, color=INK2, ha="right")
+        ax.set_xlabel("training samples")
+    axes[0].set_ylabel("IC on test days")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, -0.13), ncols=3)
+    out(fig, "rawflow")
+
+
 def alignment():
     d = load("market_measured_prices")["verdict"]["alignment"]
     fig, ax = plt.subplots(figsize=(6.4, 3.5))
@@ -466,7 +492,7 @@ def payoff():
             dots(ax, x, r[k]["gain"], c, ms=6)
         ax.set_xscale("log")
         logticks(ax, "x", [1, 1 / 4, 1 / 16, 1 / 64, 1 / 256], lambda v, _: "all" if v > 0.9 else f"1/{1 / v:.0f}")
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:+.0f}%" if v else "0"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:+.0f}%".replace("-", "−") if v else "0"))
         ax.set_xlabel("share of the training data")
         title(ax, f"{h} seconds")
     axes[0].set_ylabel("IC gain over squared error")
@@ -479,7 +505,19 @@ def payoff():
 
 ALL = {
     f.__name__: f
-    for f in (collapse, regimes, prices, readout, width, market_prices, market_gains, market_curves, alignment, payoff)
+    for f in (
+        collapse,
+        regimes,
+        prices,
+        readout,
+        width,
+        market_prices,
+        market_gains,
+        market_curves,
+        rawflow,
+        alignment,
+        payoff,
+    )
 }
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:

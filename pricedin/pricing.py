@@ -10,6 +10,7 @@ label noise, so they cancel in the ratio: a weak pilot gives a noisy price, not 
 from __future__ import annotations
 
 import numpy as np
+from scipy.optimize import least_squares
 
 
 def day_moments(pull: np.ndarray, pilot: np.ndarray, day: np.ndarray) -> np.ndarray:
@@ -49,6 +50,29 @@ def price_table(
         k, lo, hi = price(np.asarray(g, float), target, pilot, day, boot)
         lines.append(f"{name:28s} {k:6.2f}   {lo:.2f} to {hi:.2f}")
     return "\n".join(lines)
+
+
+def extend(lt: np.ndarray, ic: np.ndarray):
+    """IC as a function of log T: interpolated inside the data, I / sqrt(1 + (T0/T)^b) beyond.
+
+    A quiet label is worth more samples than there are, so using a price needs the squared-error
+    curve a little to the right of the last measured point.
+    """
+    law = lambda q, x: q[0] - 0.5 * np.log1p(np.exp(np.clip(np.exp(q[2]) * (q[1] - x), -50, 50)))
+    y = np.log(np.maximum(ic, 1e-4))
+    q = min(
+        (
+            least_squares(
+                lambda q: law(q, lt) - y,
+                [y[-1] + 0.05, lt[0], np.log(b)],
+                bounds=([-12, -5, np.log(0.15)], [0, 20, np.log(1.5)]),
+            )
+            for b in (0.3, 0.7)
+        ),
+        key=lambda r: r.cost,
+    ).x
+    lift = y[-1] - law(q, lt[-1])  # join smoothly at the last measured point
+    return lambda x: np.where(x <= lt[-1], np.interp(x, lt, ic, left=np.nan), np.exp(law(q, x) + lift))
 
 
 # ---------------------------------------------------------------- pulls ----

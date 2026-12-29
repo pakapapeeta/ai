@@ -256,8 +256,11 @@ def followups() -> dict:
     if have("market_checks"):
         rows = R("market_checks")["rows"]
         pick = lambda h, rung, c, q: np.mean([r[q] for r in rows if (r["h"], r["rung"], r["choice"]) == (h, rung, c)])
+        fake = [pick(h, g, "placebo", "ic") for h in (30, 60) for g in ("small", "middle", "full")]
+        real = [pick(h, g, "squared error", "ic") for h in (30, 60) for g in ("small", "middle", "full")]
+        n |= {"placebo": f"{np.mean(fake):.3f}".replace("-", "−"), "placebo_worst": f"{max(map(abs, fake)):.3f}"}
+        n |= {"real_lo": f"{min(real):.2f}", "real_hi": f"{max(real):.2f}"}
         for h in (30, 60):
-            n[f"placebo_{h}"] = f"{pick(h, 'full', 'placebo', 'ic'):.4f}"
             n[f"edge10_{h}"], n[f"edge1_{h}"] = (
                 f"{pick(h, 'full', 'squared error', q):.1f}" for q in ("edge_bp_top_10pct", "edge_bp_top_1pct")
             )
@@ -268,9 +271,8 @@ def followups() -> dict:
                     ("shorter horizon", "short"),
                 ):
                     for q, d in (("ic", "0"), ("ic_after_1s", "1"), ("ic_after_3s", "3")):
-                        n[f"late{d}_{tag}_{rung}_{h}"] = sign(
-                            pick(h, rung, c, q) / pick(h, rung, "squared error", q) - 1
-                        )
+                        v = pick(h, rung, c, q) / pick(h, rung, "squared error", q) - 1
+                        n[f"late{d}_{tag}_{rung}_{h}"], n[f"behind{d}_{tag}_{rung}_{h}"] = sign(v), pct(-v)
     if have("market_latency"):
         rows = R("market_latency")["rows"]
         for c, tag in (("best label, price path", "path"), ("shorter horizon", "short")):
@@ -281,6 +283,29 @@ def followups() -> dict:
             )
             g = np.mean([r["gain"] for r in s], 0)
             n[f"lat_first_{tag}"], n[f"lat_last_{tag}"] = sign(g[0]), sign(g[-1])
+    if have("market_rawflow"):
+        rows = R("market_rawflow")["rows"]
+        base = {(r["network"], r["symbol"]): np.array(r["ic"]) for r in rows if r["choice"] == "squared error"}
+        for net, tag in (("mlp", "raw"), ("transformer", "tf")):
+            use = [r for r in rows if r["network"] == net and r["choice"] not in ("squared error", "raw returns")]
+            if not use:
+                continue
+            k, m = np.log([[r["kappa"], r["measured"]] for r in use if r["measured"]]).T
+            n[f"{tag}_count"], n[f"{tag}_corr"] = str(len(k)), f"{np.corrcoef(k, m)[0, 1]:.2f}"
+            n[f"{tag}_price_err"] = pct(np.exp(np.median(np.abs(k - m))) - 1)
+            ic = lambda r: np.log(np.array(r["ic"]) / np.array(r["predicted"], float))
+            null = lambda r: np.log(np.array(r["ic"]) / base[r["network"], r["symbol"]])
+            for key, f in (("err", ic), ("null", null)):
+                n[f"{tag}_{key}"] = pct(np.nanmedian(np.abs(np.concatenate([f(r) for r in use]))), 1)
+            for c in {r["choice"] for r in use}:
+                one = [r for r in use if r["choice"] == c]
+                g = np.mean([np.array(r["ic"]) / base[net, r["symbol"]] - 1 for r in one], 0)
+                called = [r["predicted"][0] / base[net, r["symbol"]][0] - 1 for r in one if r["predicted"][0]]
+                n[f"{tag}_small_{slug(c)}"], n[f"{tag}_full_{slug(c)}"] = sign(g[0]), sign(g[-1])
+                n[f"{tag}_call_{slug(c)}"] = sign(np.mean(called)) if called else "–"
+                for q, key in (("kappa", "k"), ("measured", "m")):
+                    v = [r[q] for r in one if r[q]]
+                    n[f"{tag}_{key}_{slug(c)}"] = f"{np.exp(np.mean(np.log(v))):.1f}" if v else "n/a"
     if have("market_rates"):
         r = R("market_rates")["rows"]
         n["rates_max"] = pct(

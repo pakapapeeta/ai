@@ -13,10 +13,10 @@ import json
 
 import numpy as np
 from common import RESULTS, ROOT, args, save
-from scipy.optimize import least_squares
 
 from pricedin import pricing as pr
 from pricedin.choices import ORDER
+from pricedin.pricing import extend
 from pricedin.synth import shift
 
 a = args()
@@ -47,25 +47,6 @@ def ic_curves(M, days=None, resample_seeds=False):
         n = int(np.isfinite(c[0, t]).sum())
         out[:, t] = c[:, t, rng.integers(0, n, n) if resample_seeds else slice(0, n)].mean(1)
     return out
-
-
-def extend(lt, ic):
-    """IC as a function of log T: interpolated inside the data, I / sqrt(1 + (T0/T)^b) beyond."""
-    law = lambda q, x: q[0] - 0.5 * np.log1p(np.exp(np.clip(np.exp(q[2]) * (q[1] - x), -50, 50)))
-    y = np.log(np.maximum(ic, 1e-4))
-    q = min(
-        (
-            least_squares(
-                lambda q: law(q, lt) - y,
-                [y[-1] + 0.05, lt[0], np.log(b)],
-                bounds=([-12, -5, np.log(0.15)], [0, 20, np.log(1.5)]),
-            )
-            for b in (0.3, 0.7)
-        ),
-        key=lambda r: r.cost,
-    ).x
-    lift = y[-1] - law(q, lt[-1])  # join smoothly at the last measured point
-    return lambda x: np.where(x <= lt[-1], np.interp(x, lt, ic, left=np.nan), np.exp(law(q, x) + lift))
 
 
 def reach(lt, ref, cur):

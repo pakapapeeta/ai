@@ -57,3 +57,14 @@ def test_the_example_runs_and_ranks_labels():
     rows = {line[:28].strip(): float(line[28:36]) for line in f.getvalue().splitlines()[1:]}
     assert rows["squared error"] == 1.0
     assert rows["first 10 s of the move"] > 4 > rows["direction only"] > 0.5
+
+
+def test_a_learning_curve_can_be_extended_past_the_data():
+    """Exact at the measured points, continuous at the last one, and right ten times further out."""
+    curve = lambda lt: 0.12 / np.sqrt(1 + np.exp(-0.6 * (lt - np.log(5_000))))
+    lt = np.log(2_500 * 2.0 ** np.arange(8))
+    f = pr.extend(lt, curve(lt))
+    np.testing.assert_allclose(f(lt), curve(lt), rtol=1e-12)
+    np.testing.assert_allclose(f(lt[-1] + 1e-9), curve(lt[-1]), rtol=1e-6)
+    np.testing.assert_allclose(f(lt[-1] + np.log(10)), curve(lt[-1] + np.log(10)), rtol=0.01)
+    assert np.isnan(f(lt[0] - 0.1))
