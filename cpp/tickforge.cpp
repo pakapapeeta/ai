@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -231,6 +232,77 @@ template <> void Reader<Trade>::parse(Trade& r) {
   skip_field(p_);
 }
 
+// Quotes in update order. Most archives are sorted and are streamed. Some days (54 of
+// 3,200, mostly BTC and ETH in February 2024) hold two recorder shards interleaved row by
+// row, so neighbouring lines are hours apart. Each shard is sorted on its own: split the
+// file into sorted runs, then merge them.
+class QuoteSource {
+ public:
+  explicit QuoteSource(const char* path) : path_(path), stream_(std::make_unique<Reader<Quote>>(path)) {}
+
+  // Call before anything else: false if the file needs merging.
+  static bool is_sorted(const char* path) {
+    Reader<Quote> r(path);
+    Quote q{};
+    int64_t last = -1;
+    for (int i = 0; i < 4096 && r.next(q); ++i) {
+      if (q.id < last) return false;
+      last = q.id;
+    }
+    return true;
+  }
+
+  bool next(Quote& q) {
+    if (runs_.empty()) {
+      if (!stream_->next(q)) return false;
+      if (q.id < last_) throw std::runtime_error("shards begin mid-file");
+      last_ = q.id;
+      return true;
+    }
+    size_t best = SIZE_MAX;
+    for (size_t i = 0; i < runs_.size(); ++i)
+      if (head_[i] < runs_[i].size() && (best == SIZE_MAX || at(i).id < at(best).id)) best = i;
+    if (best == SIZE_MAX) return false;
+    q = at(best);
+    ++head_[best];
+    return true;
+  }
+
+  void merge_shards() {
+    stream_ = std::make_unique<Reader<Quote>>(path_);
+    Quote q{};
+    while (stream_->next(q)) {
+      size_t best = SIZE_MAX;  // the run that ends closest below this row
+      for (size_t i = 0; i < tail_.size(); ++i)
+        if (tail_[i] <= q.id && (best == SIZE_MAX || tail_[i] > tail_[best])) best = i;
+      if (best == SIZE_MAX) {
+        if (runs_.size() == 64) throw std::runtime_error("file is not a mix of sorted shards");
+        best = runs_.size();
+        runs_.emplace_back();
+        tail_.push_back(0);
+      }
+      runs_[best].push_back(static_cast<uint32_t>(rows_.size()));
+      tail_[best] = q.id;
+      rows_.push_back(q);
+    }
+    head_.assign(runs_.size(), 0);
+  }
+
+  size_t shards() const { return std::max<size_t>(1, runs_.size()); }
+  size_t rows() const { return stream_->rows(); }
+  size_t bytes() const { return stream_->bytes(); }
+
+ private:
+  const Quote& at(size_t i) const { return rows_[runs_[i][head_[i]]]; }
+  const char* path_;
+  std::unique_ptr<Reader<Quote>> stream_;
+  int64_t last_ = -1;
+  std::vector<Quote> rows_;
+  std::vector<std::vector<uint32_t>> runs_;
+  std::vector<int64_t> tail_;
+  std::vector<size_t> head_;
+};
+
 // ------------------------------------------------------------ flow state ----
 
 // exp(-dt/tau) at all time scales; tabulated because dt is a small integer.
@@ -249,7 +321,7 @@ class Decay {
   std::vector<v8d> tab_;
 };
 
-struct Qc { int64_t stale = 0, crossed = 0, late_quote = 0, late_trade = 0, max_gap = 0; };
+struct Qc { int64_t repeated = 0, crossed = 0, late_quote = 0, late_trade = 0, max_gap = 0; };
 
 class Engine {
  public:
@@ -266,7 +338,7 @@ class Engine {
   void on_quote(const Quote& q) {
     const double bp = q.bp * 1e-8, ap = q.ap * 1e-8, bq = q.bq * 1e-8, aq = q.aq * 1e-8;
     if (ap <= bp || bq <= 0 || aq <= 0) { ++qc.crossed; return; }
-    if (seen_ && q.id <= last_id_) { ++qc.stale; return; }
+    if (seen_ && q.id <= last_id_) { ++qc.repeated; return; }
     last_id_ = q.id;
     int64_t t = q.t;
     if (seen_ && t < tq_) { ++qc.late_quote; t = tq_; }
@@ -323,7 +395,7 @@ class Engine {
     const int64_t n = static_cast<int64_t>(aux_.size()) / kAux;
     const int64_t hdr[16] = {0x3147464B43495431 /* magic */, n, kFeat, kAux,
                              static_cast<int64_t>(mids_.size()), bars_on_ ? kBarCh : 0,
-                             kDayMs / kSliceMs, day0_, n_q_, n_t_, qc.stale, qc.crossed,
+                             kDayMs / kSliceMs, day0_, n_q_, n_t_, qc.repeated, qc.crossed,
                              qc.late_quote, qc.late_trade, qc.max_gap,
                              static_cast<int64_t>(std::llround(tick_ * 1e8))};
     bool ok = std::fwrite(hdr, sizeof hdr, 1, f) == 1;
@@ -446,7 +518,8 @@ int main(int argc, char** argv) {
   try {
     const bool bars = argc > 4 && std::string(argv[4]) == "--bars";
     const auto t0 = std::chrono::steady_clock::now();
-    Reader<Quote> quotes(argv[1]);
+    QuoteSource quotes(argv[1]);
+    if (!QuoteSource::is_sorted(argv[1])) quotes.merge_shards();
     Reader<Trade> trades(argv[2]);
     Quote q{};
     Trade tr{};
@@ -468,11 +541,11 @@ int main(int argc, char** argv) {
     eng.write(argv[3]);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("{\"quotes\":%zu,\"trades\":%zu,\"csv_mb\":%.1f,\"sec\":%.3f,\"samples\":%lld,"
-                "\"stale\":%lld,\"crossed\":%lld,\"late_quote\":%lld,\"late_trade\":%lld,\"max_gap_ms\":%lld}\n",
+                "\"repeated\":%lld,\"crossed\":%lld,\"late_quote\":%lld,\"late_trade\":%lld,\"max_gap_ms\":%lld,\"shards\":%zu}\n",
                 quotes.rows(), trades.rows(), (quotes.bytes() + trades.bytes()) / 1e6, s,
-                static_cast<long long>(eng.samples()), static_cast<long long>(eng.qc.stale),
+                static_cast<long long>(eng.samples()), static_cast<long long>(eng.qc.repeated),
                 static_cast<long long>(eng.qc.crossed), static_cast<long long>(eng.qc.late_quote),
-                static_cast<long long>(eng.qc.late_trade), static_cast<long long>(eng.qc.max_gap));
+                static_cast<long long>(eng.qc.late_trade), static_cast<long long>(eng.qc.max_gap), quotes.shards());
   } catch (const std::exception& e) {
     std::fprintf(stderr, "tickforge: %s\n", e.what());
     return 1;
