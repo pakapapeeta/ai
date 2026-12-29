@@ -1,4 +1,4 @@
-"""Predicted against measured price for eleven training choices under six noise laws.
+"""Predicted against measured price for eleven training choices under five noise laws.
 
 Predictions use only the noise law. Measurements are horizontal shifts between learning
 curves of trained networks. Nothing is fitted between the two.
