@@ -75,14 +75,15 @@ def extend(lt: np.ndarray, ic: np.ndarray):
     return lambda x: np.where(x <= lt[-1], np.interp(x, lt, ic, left=np.nan), np.exp(law(q, x) + lift))
 
 
-def affordable_tokens(samples: int, r2: float) -> int:
+def affordable_tokens(samples: int, r2: float, units: float = 4) -> int:
     """Largest vocabulary of return tokens that `samples` non-overlapping labels can pay for.
 
     `r2` is the share of the return's variance that a good forecast explains. A network has to
     learn what each token means first; that costs at most about 3% of the correlation once
-    samples x SNR reaches four per token (experiments/synth_vocabulary.py).
+    samples x SNR reaches four per token (experiments/synth_vocabulary.py). Networks reading
+    raw order flow needed eight.
     """
-    return int(samples * r2 / (1 - r2) / 4)
+    return int(samples * r2 / (1 - r2) / units)
 
 
 # ---------------------------------------------------------------- pulls ----

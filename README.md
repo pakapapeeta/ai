@@ -14,7 +14,7 @@ A rough forecast can stand in for the signal, so pricing a label takes seconds a
 
 ## What came out
 
-**In a laboratory where the signal is known**, <!--n:synth_count-->52<!--/n--> predicted prices match the measured ones with a median error of <!--n:synth_median_error-->4%<!--/n--> and nothing fitted. For losses on a single output the same prices hold with other network sizes, with SGD and Muon, and on a GRU (median error <!--n:arch_median_error-->3%<!--/n-->). Token models change the head of the network, and theirs move with the optimiser and the architecture: <!--n:arch_tok_lo-->0.92<!--/n--> to <!--n:arch_tok_hi-->2.97<!--/n--> where theory says 1.98.
+**In a laboratory where the signal is known**, <!--n:synth_count-->52<!--/n--> predicted prices match the measured ones with a median error of <!--n:synth_median_error-->4%<!--/n--> and nothing fitted. For losses on a single output the same prices hold with other network sizes, with SGD and with Muon (median error <!--n:arch_mlp_error-->3%<!--/n-->), and less tightly on a GRU and a small transformer (<!--n:arch_seq_error-->12%<!--/n-->). Token models change the head of the network, and theirs move with the optimiser and the architecture: <!--n:arch_tok_lo-->0.92<!--/n--> to <!--n:arch_tok_hi-->2.97<!--/n--> where theory says 1.98.
 
 **On 17 billion order-book updates** from ten crypto futures, two numbers per training choice were [committed first](docs/predictions.md) and the networks trained afterwards: the price, and an alignment that measures bias. Together with the learning curve of squared error they predict every other learning curve. Over <!--n:law_points-->3,210<!--/n--> combinations of market, horizon, choice and sample size the prediction misses the out-of-sample correlation (IC) by <!--n:law_error-->1.6%<!--/n--> in the median. It calls the direction of large changes right <!--n:sign_right_big-->93%<!--/n--> of the time and explains <!--n:law_r2-->52%<!--/n--> of the variation in gains.
 
@@ -22,11 +22,11 @@ A rough forecast can stand in for the signal, so pricing a label takes seconds a
 
 Averaged over markets, the gains called for and the gains measured have a correlation of <!--n:avg_corr_small-->0.90<!--/n--> with the least data and <!--n:avg_corr_full-->0.83<!--/n--> with all of it, where the formula is too kind by about <!--n:avg_bias_full-->2.3<!--/n--> points.
 
-**The prices carried over to raw order flow.** The registration used 104 engineered features. Networks that see none of them, only bars of raw flow from the last 84 seconds, have more to learn and stay short of data for longer. The prices registered for the features still fit: over <!--n:raw_count-->18<!--/n--> comparisons at 30 seconds, registered and measured price have a log-correlation of <!--n:raw_corr-->0.97<!--/n--> and a median error of <!--n:raw_price_err-->12%<!--/n-->. The labels carry that correlation; among the losses alone there is still none. The best label changes IC by <!--n:raw_small_30_best_label_path_and_flow-->+60%<!--/n--> with 2,500 samples (the formula calls for <!--n:raw_call_30_best_label_path_and_flow-->+65%<!--/n-->) and by <!--n:raw_full_30_best_label_path_and_flow-->+7%<!--/n--> with all 640,000.
+**The prices carried over to raw order flow.** The registration used 104 engineered features. Networks that see none of them, only bars of raw flow from the last 84 seconds, have more to learn and stay short of data for longer. The prices registered for the features still fit: over <!--n:raw_count-->54<!--/n--> comparisons at three horizons, registered and measured price have a log-correlation of <!--n:raw_corr-->0.93<!--/n--> and a median error of <!--n:raw_price_err-->18%<!--/n-->. The labels carry that correlation; among the losses alone there is still none. At 30 seconds the best label changes IC by <!--n:raw_small_30_best_label_path_and_flow-->+60%<!--/n--> with 2,500 samples (the formula calls for <!--n:raw_call_30_best_label_path_and_flow-->+65%<!--/n-->) and by <!--n:raw_full_30_best_label_path_and_flow-->+7%<!--/n--> with all 640,000. With all the data it is ahead of squared error in <!--n:raw_wins-->8<!--/n--> of <!--n:raw_cells-->9<!--/n--> cells, by up to <!--n:raw_full_max-->13%<!--/n-->.
 
 ![Learning curves of networks reading raw order flow, with the curve the registered price implies](figures/rawflow.png)
 
-**Return tokens need signal before they work.** Cutting returns into K tokens and training with cross-entropy can collect the full efficiency of the noise law, but the network has to learn first what each token means. The cost depends on signal per token, r = samples × SNR / K. In the laboratory it is <!--n:vocab_lo_1-->2%<!--/n--> to <!--n:vocab_hi_1-->16%<!--/n--> of the correlation at r = 1 and at most <!--n:vocab_hi_4-->3%<!--/n--> from r = 4 on, for 16 to 1,024 tokens. The 16-token networks trained on order flow fall on the same curve. At one-minute signal-to-noise, a vocabulary of 1,024 needs some <!--n:need_1024_60-->600,000<!--/n--> non-overlapping samples.
+**Return tokens need signal before they work.** Cutting returns into K tokens and training with cross-entropy can collect the full efficiency of the noise law, but the network has to learn first what each token means. The cost depends on signal per token, r = samples × SNR / K. In the laboratory it is <!--n:vocab_lo_1-->2%<!--/n--> to <!--n:vocab_hi_1-->16%<!--/n--> of the correlation at r = 1 and at most <!--n:vocab_hi_4-->3%<!--/n--> from r = 4 on, for 16 to 1,024 tokens. The 16-token networks trained on order flow fall on the same curve, with raw flow at the slow end of it (<!--n:vr_4-->7%<!--/n--> at r = 4, <!--n:vr_8-->3%<!--/n--> at r = 8). At one-minute signal-to-noise, a vocabulary of 1,024 needs <!--n:need_1024_60-->600,000<!--/n--> to <!--n:need_1024_60_raw-->1,200,000<!--/n--> non-overlapping samples.
 
 ![The cost of a vocabulary depends on signal per token, in the laboratory and on order flow](figures/vocabulary.png)
 
@@ -68,7 +68,7 @@ Six expectations were registered beside the numbers: two held, two were half rig
 3. **Price for noise, then check for bias.** A quiet label can teach the wrong function. Compare what it teaches with what squared error teaches on later days, using a model as rich as the one you will ship.
 4. **Pretrain on the quiet label, fine-tune on the true return.** Of everything tried on features this is the only recipe that was level with squared error or ahead at every sample size, but for the last step at 10 seconds, where it ends <!--n:two_behind_10-->0.4%<!--/n--> behind.
 5. **Let the noise set the batch size.** Optimiser behaviour depends on batch × signal-to-noise. Tune learning rates where labels are clean and batches small, then scale the batch by the inverse of the signal-to-noise ratio.
-6. **Count signal per token.** Do not give K return tokens to a model that will see less than about 4K units of samples × signal-to-noise. Read them by their expected value.
+6. **Count signal per token.** Do not give K return tokens to a model that will see fewer than 4K to 8K units of samples × signal-to-noise. Read them by their expected value.
 
 ## Price your own labels
 
@@ -111,7 +111,7 @@ pip install -e ".[dev,docs]" && sudo apt-get install -y libisal-dev && make -C c
 ```
 
 ```bash
-pytest                                             # two minutes
+pytest                                             # 53 tests, under a minute
 ```
 
 ```bash

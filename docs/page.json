@@ -6,14 +6,14 @@
  ],
  "check": [
   "In the laboratory the signal is a fixed random network, so model quality can be measured without label noise. Each dot compares two numbers: the price from the formula, and how far a choice's learning curve sits to the side of the squared-error curve once every choice has had its own learning-rate search at every sample size.",
-  "Over {synth_count} comparisons the median error is {synth_median_error}, with nothing fitted. The orange dots change the network: narrower, wider, deeper, trained by SGD or Muon, or replaced by a GRU reading sequences. For losses on a single output the price belongs to the label and stays put. Token models (hollow) put sixteen outputs on the network, and how fast that learns depends on the rest of it.",
+  "Over {synth_count} comparisons the median error is {synth_median_error}, with nothing fitted. The orange dots change the network: narrower, wider, deeper, trained by SGD or Muon, or replaced by a GRU or a transformer reading sequences. For losses on a single output the price belongs to the label: it is off by {arch_mlp_error} in the median on the MLPs and by {arch_seq_error} on the sequence models. Token models (hollow) put sixteen outputs on the network, and how fast that learns depends on the rest of it.",
   "The stragglers above the line are token models read by their expected value. Theory says that wastes most of what cross-entropy offers. Networks do not care: their outputs all learn one direction, so every way of reading them gives the same forecast. The stragglers below it are losses with a corner at zero on Laplace noise."
  ],
  "market_title": "Seventeen billion order-book updates",
  "market": [
   "Ten crypto futures, every change of the best quote and every trade from May 2023 to March 2024. For each market, horizon and training choice two numbers were committed before the networks were trained. One is the price κ. The other is the alignment A, which measures bias: how useful the thing a label teaches is for the return you want. With the squared-error curve they fix every other learning curve in advance.",
   "Over {law_points} combinations the formula misses the measured correlation by {law_error} in the median, calls the direction of large changes right {sign_right_big} of the time and explains {law_r2} of the variation in gains. The chart shows averages over markets. With little data they sit on the line. With all of it the formula still ranks the choices but is too kind to them, by about {avg_bias_full} points.",
-  "The same prices held when networks were given raw order flow in place of engineered features: over {raw_count} comparisons registered and measured price have a log-correlation of {raw_corr}, and the best label changes the correlation by {raw_small_30_best_label_path_and_flow} with little data and {raw_full_30_best_label_path_and_flow} with all of it.",
+  "The same prices held when networks were given raw order flow in place of engineered features: over {raw_count} comparisons registered and measured price have a log-correlation of {raw_corr}, and at 30 seconds the best label changes the correlation by {raw_small_30_best_label_path_and_flow} with little data and {raw_full_30_best_label_path_and_flow} with all of it.",
   "Below, pick a market, a horizon and a row of the table to see its learning curve."
  ],
  "rules": [
@@ -35,7 +35,7 @@
   ],
   [
    "Count signal per token.",
-   "A network has to learn what each return token means before tokens help. The cost depends on samples times signal-to-noise per token: at one unit it takes {vocab_lo_1} to {vocab_hi_1} off the correlation, from four units on at most {vocab_hi_4}. Networks trained on order flow fall on the same curve as the laboratory. At one-minute signal-to-noise, 1,024 tokens need some {need_1024_60} samples."
+   "A network has to learn what each return token means before tokens help. The cost depends on samples times signal-to-noise per token: at one unit it takes {vocab_lo_1} to {vocab_hi_1} off the correlation, from four units on at most {vocab_hi_4}. Networks trained on order flow follow the same curve, and on raw flow they need about twice as much. At one-minute signal-to-noise, 1,024 tokens want {need_1024_60} to {need_1024_60_raw} samples."
   ]
  ],
  "broke": [

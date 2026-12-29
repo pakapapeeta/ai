@@ -50,7 +50,7 @@ def synthetic() -> dict:
 
 def architectures() -> dict:
     """Other networks and optimisers. Token models have a wider head than the reference, so they count apart."""
-    p, m, tokens, n = [], [], [], {}
+    n, tokens, off = {}, [], {"mlp": [], "seq": []}
     for f in sorted((ROOT / "results").glob("synth_arch_*.json")):
         d = json.loads(f.read_text())
         for r in d["rows"][1:]:
@@ -59,11 +59,11 @@ def architectures() -> dict:
                 if "tokens" in r["choice"]:
                     tokens.append(r["measured"])
                 else:
-                    p.append(r["predicted"])
-                    m.append(r["measured"])
-    if p:
-        err = np.exp(np.abs(np.log(np.array(m) / np.array(p)))) - 1
-        n |= {"arch_count": str(len(p)), "arch_median_error": pct(np.median(err)), "arch_worst": pct(max(err))}
+                    off["mlp" if "MLP" in d["setup"] else "seq"].append(abs(np.log(r["measured"] / r["predicted"])))
+    for k, v in off.items():
+        if v:
+            n |= {f"arch_{k}_count": str(len(v)), f"arch_{k}_error": pct(np.exp(np.median(v)) - 1)}
+    if tokens:
         n |= {"arch_tok_lo": f"{min(tokens):.2f}", "arch_tok_hi": f"{max(tokens):.2f}"}
     return n
 
@@ -111,7 +111,8 @@ def vocabulary() -> dict:
     cells = R("market_measured_prices")["curves"]
     for h in (10, 60):  # non-overlapping samples that 1,024 tokens need, r = 4, at the average SNR of the ten markets
         r2 = np.array([max(c["ic"][0]) ** 2 for k, c in cells.items() if k.endswith(f"|{h}")])
-        n[f"need_1024_{h}"] = f"{float(f'{4 * 1024 / np.mean(r2 / (1 - r2)):.1g}'):,.0f}"
+        need = 4 * 1024 / np.mean(r2 / (1 - r2))
+        n[f"need_1024_{h}"], n[f"need_1024_{h}_raw"] = (f"{float(f'{v:.2g}'):,.0f}" for v in (need, 2 * need))
     return n
 
 
@@ -345,13 +346,16 @@ def followups() -> dict:
             null = lambda r: np.log(np.array(r["ic"]) / base[cell(r)])
             for key, f in (("err", ic), ("null", null)):
                 n[f"{tag}_{key}"] = pct(np.nanmedian(np.abs(np.concatenate([f(r) for r in use]))), 1)
+            ends = [r["ic"][-1] / base[cell(r)][-1] - 1 for r in use if r["choice"] == "best label, path and flow"]
+            n[f"{tag}_wins"], n[f"{tag}_cells"] = str(sum(v > 0 for v in ends)), str(len(ends))
+            n[f"{tag}_full_max"] = pct(max(ends))
             for c, h in sorted({(r["choice"], r["h"]) for r in use}):
                 one = [r for r in use if (r["choice"], r["h"]) == (c, h)]
                 g = np.mean([np.array(r["ic"]) / base[cell(r)] - 1 for r in one], 0)
                 called = [r["predicted"][0] / base[cell(r)][0] - 1 for r in one if r["predicted"][0]]
                 key = f"{h}_{slug(c)}"
                 n[f"{tag}_small_{key}"], n[f"{tag}_full_{key}"] = sign(g[0]), sign(g[-1])
-                n[f"{tag}_gains_{key}"] = ", ".join(sign(v) for v in g[:-1]) + " and " + sign(g[-1])
+                n[f"{tag}_gains_{key}"] = (", ".join(pct(v) for v in g[:-1]) + " and " + pct(g[-1])).replace("-", "−")
                 n[f"{tag}_call_{key}"] = sign(np.mean(called)) if called else "–"
                 for w, name in (("kappa", "k"), ("measured", "m")):
                     v = [r[w] for r in one if r[w]]
