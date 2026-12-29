@@ -19,6 +19,7 @@ number of training samples. Relative to squared error the multiplier is
 No loss beats g = h (Cauchy-Schwarz); at that point the price is sigma^2 times the
 Fisher information of the noise.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -56,11 +57,11 @@ class Law:
 
     @cached_property
     def var(self) -> float:
-        return self.mean(self.z ** 2) - self.mean(self.z) ** 2
+        return self.mean(self.z**2) - self.mean(self.z) ** 2
 
     @cached_property
     def fisher(self) -> float:
-        return self.mean(self.h ** 2)
+        return self.mean(self.h**2)
 
     def ppf(self, u: Array) -> Array:
         return self._dist.ppf(u)
@@ -121,6 +122,7 @@ def student(nu: float, scale: float) -> Pull:
     def g(z, f):
         r = (z - f) / scale
         return (nu + 1) * r / (nu + r * r) / scale
+
     return Pull(f"Student-t({nu:g})", g)
 
 
@@ -151,10 +153,10 @@ def price(pull: Pull, law: Law) -> float:
 class Tokens:
     """Labels cut into K bins, a model trained with cross-entropy, a linear readout."""
 
-    edges: Array   # K-1 inner edges
-    p: Array       # bin probabilities
-    mean: Array    # mean label inside each bin
-    h: Array       # mean signal direction inside each bin
+    edges: Array  # K-1 inner edges
+    p: Array  # bin probabilities
+    mean: Array  # mean label inside each bin
+    h: Array  # mean signal direction inside each bin
 
     @classmethod
     def equal_mass(cls, law: Law, K: int) -> "Tokens":

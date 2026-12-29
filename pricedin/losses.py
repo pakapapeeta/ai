@@ -4,6 +4,7 @@ A loss maps raw network outputs `out` [..., K] and a label batch to -dloss/dout,
 knows how to turn outputs into one scalar forecast. `gain` rescales the raw output;
 it only moves the best learning rate, and every loss gets its own learning-rate sweep.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

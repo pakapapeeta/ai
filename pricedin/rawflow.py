@@ -3,6 +3,7 @@
 Each sample sees 48 tokens of 8 channels: sixteen 250 ms bars, sixteen 1 s bars and sixteen
 4 s bars, 84 seconds in all, ending at the forecast time.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,7 +13,7 @@ import numpy as np
 from .market import DATA, N_GRID, Panel
 from .tickdata import BAR_S, BARS, read_tf
 
-LEVELS = ((1, 16), (4, 16), (16, 16))      # (bars per token, tokens)
+LEVELS = ((1, 16), (4, 16), (16, 16))  # (bars per token, tokens)
 N_TOK, N_CH = sum(n for _, n in LEVELS), len(BARS)
 _SUM = np.array([b in ("ret", "ofi", "tflow") for b in BARS])
 
@@ -22,7 +23,7 @@ def tokens_for_day(bars: np.ndarray, k: np.ndarray) -> np.ndarray:
     c = np.concatenate([np.zeros((1, N_CH)), np.cumsum(bars.astype(np.float64), 0)])
     parts, end = [], k.copy()
     for width, n in LEVELS:
-        edges = end[:, None] - width * np.arange(n + 1)[None, :]      # newest first
+        edges = end[:, None] - width * np.arange(n + 1)[None, :]  # newest first
         block = c[edges[:, :-1]] - c[edges[:, 1:]]
         parts.append(np.where(_SUM, block, block / width)[:, ::-1])
         end = end - width * n

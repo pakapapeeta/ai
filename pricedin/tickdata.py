@@ -1,4 +1,5 @@
 """Reader for the binary files written by cpp/tickforge."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,17 +22,20 @@ def _names() -> list[str]:
 
 
 FEATURES = _names()
-AUX = (["t", "mid", "tick", "spread"] + [f"rv_{x:g}s" for x in TAUS]
-       + ["c_ofi", "c_aofi", "c_tsv", "c_tv", "n_quotes", "n_trades", "depth", "quote_age", "floor_var", "logmid"])
+AUX = (
+    ["t", "mid", "tick", "spread"]
+    + [f"rv_{x:g}s" for x in TAUS]
+    + ["c_ofi", "c_aofi", "c_tsv", "c_tv", "n_quotes", "n_trades", "depth", "quote_age", "floor_var", "logmid"]
+)
 BARS = ["ret", "ofi", "labs_ofi", "tflow", "lvolume", "imb", "lspread", "lcount"]
 
 
 @dataclass
 class Day:
-    x: np.ndarray       # [n, 56] features, float16
-    aux: np.ndarray     # [n, 22] float64, see AUX
-    mids: np.ndarray    # log-mid path in bp, every 0.5 s from midnight UTC
-    bars: np.ndarray    # [345600, 8] or empty
+    x: np.ndarray  # [n, 56] features, float16
+    aux: np.ndarray  # [n, 22] float64, see AUX
+    mids: np.ndarray  # log-mid path in bp, every 0.5 s from midnight UTC
+    bars: np.ndarray  # [345600, 8] or empty
     qc: dict
 
     def col(self, name: str) -> np.ndarray:
@@ -47,16 +51,22 @@ def read_tf(path: str | Path) -> Day:
     if nf != len(FEATURES) or na != len(AUX):
         raise ValueError(f"{path}: layout mismatch, rebuild it")
     o = 128
+
     def take(count, dtype, shape):
         nonlocal o
         size = count * np.dtype(dtype).itemsize
-        a = np.frombuffer(raw[o:o + size], dtype=dtype).reshape(shape)
+        a = np.frombuffer(raw[o : o + size], dtype=dtype).reshape(shape)
         o += size
         return a
+
     aux = take(n * na, np.float64, (n, na))
     mids = take(nm, np.float32, (nm,))
     x = take(n * nf, np.float16, (n, nf))
     bars = take(slices * nb, np.float16, (slices if nb else 0, nb or 8))
-    qc = dict(zip(("day0", "quotes", "trades", "repeated", "crossed", "late_quote", "late_trade", "max_gap_ms", "tick_e8"),
-                  (int(v) for v in h[7:16])))
+    qc = dict(
+        zip(
+            ("day0", "quotes", "trades", "repeated", "crossed", "late_quote", "late_trade", "max_gap_ms", "tick_e8"),
+            (int(v) for v in h[7:16]),
+        )
+    )
     return Day(x, aux, mids, bars, qc)

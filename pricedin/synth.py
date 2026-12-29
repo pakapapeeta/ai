@@ -4,6 +4,7 @@ Labels are z = sqrt(snr) * mu(x) + noise with unit-variance noise. A trained net
 scored by 1 - corr(forecast, mu)^2 on held-out inputs: the share of the true signal it
 misses, free of any scale convention.
 """
+
 from __future__ import annotations
 
 import math
@@ -40,7 +41,7 @@ class Teacher:
         return torch.tanh(x @ self.A + self.b) @ self.v
 
     def _raw(self, x):
-        return self.lin * (x @ self.u) + math.sqrt(1 - self.lin ** 2) * (self._net(x) - self.nm) / self.ns
+        return self.lin * (x @ self.u) + math.sqrt(1 - self.lin**2) * (self._net(x) - self.nm) / self.ns
 
     def __call__(self, x: Tensor) -> Tensor:
         return (self._raw(x) - self.m) / self.s
@@ -92,9 +93,22 @@ class Condition:
     vol: float = 0.0  # log-sd of a known volatility; the loss then receives (z, weight)
 
 
-def run(conds: list[Condition], T: int, *, teacher: Teacher, lrs: Sequence[float], seeds: int = 8, steps: int = 400,
-        width: int = 64, depth: int = 2, seed: int = 0, n_test: int = 4096, opt: Callable = Adam, chunk: int = 2048,
-        make_net: Callable | None = None) -> np.ndarray:
+def run(
+    conds: list[Condition],
+    T: int,
+    *,
+    teacher: Teacher,
+    lrs: Sequence[float],
+    seeds: int = 8,
+    steps: int = 400,
+    width: int = 64,
+    depth: int = 2,
+    seed: int = 0,
+    n_test: int = 4096,
+    opt: Callable = Adam,
+    chunk: int = 2048,
+    make_net: Callable | None = None,
+) -> np.ndarray:
     """Single-pass training on T fresh samples. Returns missed signal [conditions, lrs, seeds].
 
     All conditions share inputs and initialisation; conditions with equal noise share labels.
@@ -103,7 +117,9 @@ def run(conds: list[Condition], T: int, *, teacher: Teacher, lrs: Sequence[float
     assert len(out_dim) == 1, "group conditions by output width"
     C, L = len(conds), len(lrs)
     shape = (teacher.length, teacher.d) if hasattr(teacher, "length") else (teacher.d,)
-    net = (make_net or MLPs)(C * L * seeds, teacher.d, width, depth, out_dim.pop(), seed=1000 + seed, members_per_seed=seeds)
+    net = (make_net or MLPs)(
+        C * L * seeds, teacher.d, width, depth, out_dim.pop(), seed=1000 + seed, members_per_seed=seeds
+    )
     lr = torch.tensor(lrs, dtype=torch.float32).repeat_interleave(seeds).repeat(C)[:, None, None]
     o = opt(lr=lr)
     o.init(net.P)
@@ -123,7 +139,7 @@ def run(conds: list[Condition], T: int, *, teacher: Teacher, lrs: Sequence[float
                 for i, c in enumerate(conds):
                     z = math.sqrt(c.snr) * mu + eps[c.kind]
                     if c.vol:
-                        w = torch.exp(2 * c.vol * torch.randn(z.shape, generator=g) - 2 * c.vol ** 2)
+                        w = torch.exp(2 * c.vol * torch.randn(z.shape, generator=g) - 2 * c.vol**2)
                         z = (z, w)
                     for j in range(L):
                         pull[i, j] = c.loss.back(o_view[i, j], z)
@@ -159,9 +175,21 @@ class Row:
     vol: float = 0.0  # log-sd of a known volatility multiplying the label; weight = vol^2
 
 
-def curves(rows: list[Row], Ts: Sequence[int], *, teacher: Teacher, lrs: Sequence[float], seeds: int = 12, steps: int = 400,
-           width: int = 48, depth: int = 2, n_test: int = 4096, seed0: int = 0, batch_of: Callable[[Row, int], int] | None = None,
-           threads: int | None = None) -> np.ndarray:
+def curves(
+    rows: list[Row],
+    Ts: Sequence[int],
+    *,
+    teacher: Teacher,
+    lrs: Sequence[float],
+    seeds: int = 12,
+    steps: int = 400,
+    width: int = 48,
+    depth: int = 2,
+    n_test: int = 4096,
+    seed0: int = 0,
+    batch_of: Callable[[Row, int], int] | None = None,
+    threads: int | None = None,
+) -> np.ndarray:
     """Missed signal, shape [rows, Ts, lrs, seeds, readouts]. Rows share inputs, noise draws and initial weights."""
     g = torch.Generator().manual_seed(5)
     xt = torch.randn(n_test, teacher.d, generator=g)
@@ -184,7 +212,21 @@ def curves(rows: list[Row], Ts: Sequence[int], *, teacher: Teacher, lrs: Sequenc
                 w = vols[r.vol] ** 2 / np.mean(vols[r.vol] ** 2) if r.vol else None
                 for b, lr in enumerate(lrs):
                     n = steps if batch_of is None else T // batch_of(r, T)
-                    fits.append(swarm.Fit(x, y, r.spec, xt, w=w, width=width, depth=depth, steps=n, batch=max(1, T // n), lr=lr, seed=s))
+                    fits.append(
+                        swarm.Fit(
+                            x,
+                            y,
+                            r.spec,
+                            xt,
+                            w=w,
+                            width=width,
+                            depth=depth,
+                            steps=n,
+                            batch=max(1, T // n),
+                            lr=lr,
+                            seed=s,
+                        )
+                    )
                     where.append((a, b))
             for (a, b), f in zip(where, swarm.run(fits, threads)):
                 e = missed(torch.from_numpy(f[0].T.copy()), mut).numpy()

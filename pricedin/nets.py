@@ -4,6 +4,7 @@ Every ensemble member sees the same inputs at the same step, so differences betw
 members come from the loss and the label noise alone. On four CPU cores this trains
 tens of thousands of small models an hour.
 """
+
 from __future__ import annotations
 
 import math
@@ -17,7 +18,9 @@ Tensor = torch.Tensor
 class MLPs:
     """M independent MLPs with a shared input batch. Weights are [M, in, out]."""
 
-    def __init__(self, M: int, d_in: int, width: int, depth: int, d_out: int, seed: int = 0, members_per_seed: int | None = None):
+    def __init__(
+        self, M: int, d_in: int, width: int, depth: int, d_out: int, seed: int = 0, members_per_seed: int | None = None
+    ):
         g = torch.Generator().manual_seed(seed)
         S = members_per_seed or M  # number of distinct initialisations; repeated across losses
         dims = [d_in] + [width] * depth + [d_out]
@@ -64,7 +67,7 @@ class Adam:
     def step(self, P, G, scale):
         """G holds gradients of the loss; `scale` is the schedule in [0, 1]."""
         self.t += 1
-        c1, c2 = 1 - self.b1 ** self.t, 1 - self.b2 ** self.t
+        c1, c2 = 1 - self.b1**self.t, 1 - self.b2**self.t
         lr = self.lr * scale
         for p, g, m, v in zip(P, G, self.m, self.v):
             m.lerp_(g, 1 - self.b1)
@@ -127,7 +130,9 @@ def _rep(t: Tensor, M: int) -> Tensor:
 class GRUs:
     """M independent single-layer GRUs reading x [S, B, L, D]; the last state feeds a linear head."""
 
-    def __init__(self, M: int, d_in: int, width: int, depth: int, d_out: int, seed: int = 0, members_per_seed: int | None = None):
+    def __init__(
+        self, M: int, d_in: int, width: int, depth: int, d_out: int, seed: int = 0, members_per_seed: int | None = None
+    ):
         g, S = torch.Generator().manual_seed(seed), members_per_seed or M
         r = lambda a, b, s=1.0: _rep(torch.randn(S, a, b, generator=g) * s / math.sqrt(a), M)
         z = lambda b, v=0.0: _rep(torch.full((S, 1, b), v), M)
@@ -144,8 +149,8 @@ class GRUs:
             hh = torch.bmm(h, Wh)
             i = inp[:, :, t]
             z = torch.sigmoid(i[..., :w] + hh[..., :w] - 1.0)
-            r = torch.sigmoid(i[..., w:2 * w] + hh[..., w:2 * w] + 1.0)
-            n = torch.tanh(i[..., 2 * w:] + r * hh[..., 2 * w:])
+            r = torch.sigmoid(i[..., w : 2 * w] + hh[..., w : 2 * w] + 1.0)
+            n = torch.tanh(i[..., 2 * w :] + r * hh[..., 2 * w :])
             h = h + z * (n - h)
         return torch.baddbmm(c, h, V)
 
@@ -153,8 +158,18 @@ class GRUs:
 class Transformers:
     """M independent pre-norm causal transformers; the last token feeds a linear head."""
 
-    def __init__(self, M: int, d_in: int, width: int, depth: int, d_out: int, seed: int = 0, members_per_seed: int | None = None,
-                 length: int = 16, heads: int = 2):
+    def __init__(
+        self,
+        M: int,
+        d_in: int,
+        width: int,
+        depth: int,
+        d_out: int,
+        seed: int = 0,
+        members_per_seed: int | None = None,
+        length: int = 16,
+        heads: int = 2,
+    ):
         g, S = torch.Generator().manual_seed(seed), members_per_seed or M
         r = lambda a, b, s=1.0: _rep(torch.randn(S, a, b, generator=g) * s / math.sqrt(a), M)
         z = lambda b: _rep(torch.zeros(S, 1, b), M)
@@ -176,7 +191,7 @@ class Transformers:
         lin = lambda h, W: torch.bmm(h.reshape(M, B * T, -1), W).view(M, B, T, -1)
         h = lin(x.repeat(M // S, 1, 1, 1), self.P[0]) + self.P[1][:, None] + self.P[2][:, None]
         for l in range(self.depth):
-            Wq, Wo, U, u, D2 = self.P[3 + 5 * l: 8 + 5 * l]
+            Wq, Wo, U, u, D2 = self.P[3 + 5 * l : 8 + 5 * l]
             q, k, v = (t.reshape(M * B, T, H, d // H).transpose(1, 2) for t in lin(self._norm(h), Wq).chunk(3, -1))
             a = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=self.mask)
             h = h + lin(a.transpose(1, 2).reshape(M, B, T, d), Wo)

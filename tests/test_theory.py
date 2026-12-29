@@ -1,4 +1,5 @@
 """The prices must reproduce textbook efficiencies before any network depends on them."""
+
 import numpy as np
 import pytest
 
@@ -19,8 +20,8 @@ def test_laws_are_normalised(law):
 def test_textbook_efficiencies():
     assert th.price(th.mae(), th.GAUSS) == pytest.approx(2 / np.pi, rel=2e-3)
     assert th.price(th.mae(), th.LAPLACE) == pytest.approx(2, rel=1e-2)
-    assert th.price(th.huber(1.345), th.GAUSS) == pytest.approx(0.95, abs=2e-3)       # Huber's tuning constant
-    assert th.price(th.mae(), th.T3) == pytest.approx(4 * 3 * 0.36755 ** 2, rel=1e-2)
+    assert th.price(th.huber(1.345), th.GAUSS) == pytest.approx(0.95, abs=2e-3)  # Huber's tuning constant
+    assert th.price(th.mae(), th.T3) == pytest.approx(4 * 3 * 0.36755**2, rel=1e-2)
     for nu in (3.0, 5.0):
         fisher = nu * (nu + 1) / ((nu - 2) * (nu + 3))
         law = th.unit_t(nu)
@@ -54,4 +55,4 @@ def test_fine_tokens_approach_fisher_only_with_the_matched_readout():
 def test_kish():
     assert th.kish(np.ones(10)) == 1
     s = np.exp(np.random.default_rng(0).normal(0, 0.5, 2_000_000))
-    assert th.kish(s ** 2) == pytest.approx(np.exp(-4 * 0.25), rel=0.02)
+    assert th.kish(s**2) == pytest.approx(np.exp(-4 * 0.25), rel=0.02)

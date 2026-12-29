@@ -1,4 +1,5 @@
 """Shared plumbing for the experiment scripts: paths, saving, and price measurement."""
+
 import argparse
 import json
 import sys
@@ -32,6 +33,7 @@ def save(name: str, obj: dict, quick: bool) -> None:
         if isinstance(o, (float, np.floating)):
             return None if not np.isfinite(o) else float(f"{float(o):.6g}")
         return o.item() if isinstance(o, np.generic) else o
+
     if quick:
         print(f"[quick] {name}: ok")
         return

@@ -10,10 +10,10 @@ def test_tokens_cover_the_past_exactly_once():
     t = tokens_for_day(bars, k)
     assert t.shape == (2, N_TOK, N_CH)
     for i, e in enumerate(k):
-        b = bars[e - 336:e].astype(np.float64)                        # 84 s of 250 ms bars, nothing newer
-        assert np.allclose(t[i, -1], b[-1], atol=1e-5)                # newest token is the last completed bar
+        b = bars[e - 336 : e].astype(np.float64)  # 84 s of 250 ms bars, nothing newer
+        assert np.allclose(t[i, -1], b[-1], atol=1e-5)  # newest token is the last completed bar
         assert np.allclose(t[i, :, 0].sum(), b[:, 0].sum(), atol=1e-3)  # returns add up
-        assert np.allclose(t[i, 0, 5], b[:16, 5].mean(), atol=1e-5)   # imbalance is averaged
+        assert np.allclose(t[i, 0, 5], b[:16, 5].mean(), atol=1e-5)  # imbalance is averaged
 
 
 def test_tokens_ignore_the_future():

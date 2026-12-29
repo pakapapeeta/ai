@@ -44,3 +44,16 @@ def test_edges_keep_zero_returns_together():
 def test_student_scale():
     z = 0.7 * np.random.default_rng(0).standard_t(4, 400_000)
     assert pr.student_scale(z, 4.0) == pytest.approx(0.7, rel=0.01)
+
+
+def test_the_example_runs_and_ranks_labels():
+    import runpy
+    from contextlib import redirect_stdout
+    from io import StringIO
+    from pathlib import Path
+
+    with redirect_stdout(StringIO()) as f:
+        runpy.run_path(str(Path(__file__).parent.parent / "examples" / "price_your_labels.py"))
+    rows = {line[:28].strip(): float(line[28:36]) for line in f.getvalue().splitlines()[1:]}
+    assert rows["squared error"] == 1.0
+    assert rows["first 10 s of the move"] > 4 > rows["direction only"] > 0.5
