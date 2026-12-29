@@ -107,7 +107,7 @@ TF = dict(make_net=Transformers, width=24, depth=1, n_test=8192, skip=("MAE, Gau
 TF |= dict(Ts=T5) if q else dict(Ts=[4 * T for T in T5], seeds=4, steps=400)
 SETUPS = {
     "MLP, width 16": mlp(grid(4e-3, 5), width=16),
-    "MLP, width 256": mlp(grid(1e-3, 4), seeds=few, width=256),
+    "MLP, width 256": mlp(grid(5e-4, 5), seeds=few, width=256),
     "MLP, 4 layers": mlp(grid(2e-3, 6), depth=4),
     "MLP, SGD": mlp(grid(0.1, 7), sgd=True),
     "MLP, Muon": net([0.01, 0.03, 0.1], Teacher(), opt=Muon, make_net=MLPs, width=32),

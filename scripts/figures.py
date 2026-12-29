@@ -215,8 +215,11 @@ def prices():
     }
     for c, (name, m, keys) in fam.items():
         have = [k for k in keys if (ROOT / "results" / f"synth_arch_{k}.json").exists()]
+        rows = [r for k in have for r in load(f"synth_arch_{k}")["rows"][1:]]
         if have:
-            _points(b, [r for k in have for r in load(f"synth_arch_{k}")["rows"][1:]], c, name, m, ms=7)
+            _points(b, [r for r in rows if "tokens" not in r["choice"]], c, name, m, ms=7)
+            _points(b, [r for r in rows if "tokens" in r["choice"]], c, None, m, ms=6.5, hollow=True)
+    b.plot([], [], "o", ms=6.5, mfc=PAPER, mec=INK2, mew=1.5, label="hollow: 16 tokens")
     for ax, sub, head in (
         (a, "eleven choices, five noise laws", "Predicted from the noise, measured by training"),
         (b, "seven choices, seven other setups", "The price belongs to the label, not the network"),
@@ -458,8 +461,8 @@ def market_curves(h=60, choice="best label, path and flow"):
     out(fig, "market_curves")
 
 
-def rawflow(choice="best label, path and flow"):
-    rows = load("market_rawflow")["rows"]
+def rawflow(choice="best label, path and flow", h=30):
+    rows = [r for r in load("market_rawflow")["rows"] if r["h"] == h]
     get = lambda net, sym, c: next(r for r in rows if (r["network"], r["symbol"], r["choice"]) == (net, sym, c))
     order = [r["symbol"] for r in rows if r["network"] == "mlp" and r["choice"] == choice]
     nets = [("mlp", s) for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT") if s in order]

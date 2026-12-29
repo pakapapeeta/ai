@@ -49,15 +49,22 @@ def synthetic() -> dict:
 
 
 def architectures() -> dict:
-    p, m, n = [], [], {}
+    """Other networks and optimisers. Token models have a wider head than the reference, so they count apart."""
+    p, m, tokens, n = [], [], [], {}
     for f in sorted((ROOT / "results").glob("synth_arch_*.json")):
-        for r in json.loads(f.read_text())["rows"][1:]:
+        d = json.loads(f.read_text())
+        for r in d["rows"][1:]:
             if r["measured"]:
-                p.append(r["predicted"])
-                m.append(r["measured"])
+                n[f"am_{slug(d['setup'])}_{slug(r['choice'])}"] = f"{r['measured']:.2f}"
+                if "tokens" in r["choice"]:
+                    tokens.append(r["measured"])
+                else:
+                    p.append(r["predicted"])
+                    m.append(r["measured"])
     if p:
         err = np.exp(np.abs(np.log(np.array(m) / np.array(p)))) - 1
-        n = {"arch_count": str(len(p)), "arch_median_error": pct(np.median(err))}
+        n |= {"arch_count": str(len(p)), "arch_median_error": pct(np.median(err)), "arch_worst": pct(max(err))}
+        n |= {"arch_tok_lo": f"{min(tokens):.2f}", "arch_tok_hi": f"{max(tokens):.2f}"}
     return n
 
 
@@ -316,11 +323,13 @@ def followups() -> dict:
             n[f"lat_first_{tag}"], n[f"lat_last_{tag}"] = sign(g[0]), sign(g[-1])
             n[f"lat_second_{tag}"], n[f"lat_behind_{tag}"] = sign(g[1]), pct(-g[-1])
     if have("market_rawflow"):
-        rows = R("market_rawflow")["rows"]
-        base = {(r["network"], r["symbol"]): np.array(r["ic"]) for r in rows if r["choice"] == "squared error"}
+        rows, cell = R("market_rawflow")["rows"], lambda r: (r["network"], r["symbol"], r["h"])
+        base = {cell(r): np.array(r["ic"]) for r in rows if r["choice"] == "squared error"}
+        n |= {"raw_start": f"{base['mlp', 'ETHUSDT', 30][0]:.3f}"}
+        if ("transformer", "ETHUSDT", 30) in base:
+            n |= {"tf_start": f"{base['transformer', 'ETHUSDT', 30][0]:.3f}"}
         for net, tag in (("mlp", "raw"), ("transformer", "tf")):
             use = [r for r in rows if r["network"] == net and r["choice"] not in ("squared error", "raw returns")]
-            n[f"{tag}_start"] = f"{base[net, 'ETHUSDT'][0]:.3f}" if (net, "ETHUSDT") in base else "?"
             if not use:
                 continue
             k, m = np.log([[r["kappa"], r["measured"]] for r in use if r["measured"]]).T
@@ -333,19 +342,20 @@ def followups() -> dict:
                 pair = np.log([[r["kappa"], r["measured"]] for r in only]).T
                 n[f"{tag}_ret_corr"] = f"{np.corrcoef(pair)[0, 1]:.2f}".replace("-", "−")
             ic = lambda r: np.log(np.array(r["ic"]) / np.array(r["predicted"], float))
-            null = lambda r: np.log(np.array(r["ic"]) / base[r["network"], r["symbol"]])
+            null = lambda r: np.log(np.array(r["ic"]) / base[cell(r)])
             for key, f in (("err", ic), ("null", null)):
                 n[f"{tag}_{key}"] = pct(np.nanmedian(np.abs(np.concatenate([f(r) for r in use]))), 1)
-            for c in {r["choice"] for r in use}:
-                one = [r for r in use if r["choice"] == c]
-                g = np.mean([np.array(r["ic"]) / base[net, r["symbol"]] - 1 for r in one], 0)
-                called = [r["predicted"][0] / base[net, r["symbol"]][0] - 1 for r in one if r["predicted"][0]]
-                n[f"{tag}_small_{slug(c)}"], n[f"{tag}_full_{slug(c)}"] = sign(g[0]), sign(g[-1])
-                n[f"{tag}_gains_{slug(c)}"] = ", ".join(sign(v) for v in g[:-1]) + " and " + sign(g[-1])
-                n[f"{tag}_call_{slug(c)}"] = sign(np.mean(called)) if called else "–"
-                for q, key in (("kappa", "k"), ("measured", "m")):
-                    v = [r[q] for r in one if r[q]]
-                    n[f"{tag}_{key}_{slug(c)}"] = f"{np.exp(np.mean(np.log(v))):.1f}" if v else "n/a"
+            for c, h in sorted({(r["choice"], r["h"]) for r in use}):
+                one = [r for r in use if (r["choice"], r["h"]) == (c, h)]
+                g = np.mean([np.array(r["ic"]) / base[cell(r)] - 1 for r in one], 0)
+                called = [r["predicted"][0] / base[cell(r)][0] - 1 for r in one if r["predicted"][0]]
+                key = f"{h}_{slug(c)}"
+                n[f"{tag}_small_{key}"], n[f"{tag}_full_{key}"] = sign(g[0]), sign(g[-1])
+                n[f"{tag}_gains_{key}"] = ", ".join(sign(v) for v in g[:-1]) + " and " + sign(g[-1])
+                n[f"{tag}_call_{key}"] = sign(np.mean(called)) if called else "–"
+                for w, name in (("kappa", "k"), ("measured", "m")):
+                    v = [r[w] for r in one if r[w]]
+                    n[f"{tag}_{name}_{key}"] = f"{np.exp(np.mean(np.log(v))):.1f}" if v else "n/a"
     if have("market_tails"):
         ic = {(r["symbol"], r["h"], r["choice"], r["part"]): r["ic"] for r in R("market_tails")["rows"]}
         for c, tag in (("Huber", "huber"), ("direction only", "dir")):
@@ -406,7 +416,7 @@ def main() -> int:
                 bad.append(f"{f.name}: quoted numbers are stale, run scripts/quote_numbers.py")
             else:
                 f.write_text(new)
-    j = json.dumps(n, indent=1, ensure_ascii=False) + "\n"
+    j = json.dumps(n, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
     out = ROOT / "paper" / "numbers.json"
     if check:
         if not out.exists() or out.read_text() != j:

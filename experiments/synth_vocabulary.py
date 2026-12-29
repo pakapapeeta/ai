@@ -61,12 +61,10 @@ def markets():
             (T * r2 / (1 - r2) / 16, y / q - 1) for T, y, q in zip(c["T"], c["ic"][i], c["predicted"][i]) if q
         ]
     rows = json.loads((RESULTS / "market_rawflow.json").read_text())["rows"]
+    ref = {(c["symbol"], c["h"]): c["ic"] for c in rows if (c["network"], c["choice"]) == ("mlp", "squared error")}
     for c in rows:
         if (c["network"], c["choice"]) == ("mlp", "16 tokens, mean"):
-            ref = next(
-                x for x in rows if (x["network"], x["symbol"], x["choice"]) == ("mlp", c["symbol"], "squared error")
-            )
-            r2 = max(ref["ic"]) ** 2
+            r2 = max(ref[c["symbol"], c["h"]]) ** 2
             pts["raw flow"] += [
                 (T * r2 / (1 - r2) / 16, y / q - 1) for T, y, q in zip(c["T"], c["ic"], c["predicted"]) if q
             ]

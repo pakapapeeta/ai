@@ -1,0 +1,60 @@
+{
+ "headline": "When labels are almost all noise, every training choice has a price in data",
+ "lede": [
+  "A one-minute return is about 99 percent noise. A loss function then has one job, getting signal out of each label, and switching the loss, the tokeniser or the label itself is worth a fixed number of extra samples. You can compute that number before you train.",
+  "I checked it where the signal is known, then <a href=\"https://github.com/pakapapeeta/ai/blob/HEAD/docs/predictions.md\">registered predictions</a> on 17 billion order-book updates and trained the networks afterwards. <a href=\"https://github.com/pakapapeeta/ai\">Code, data notes and paper</a> are on GitHub."
+ ],
+ "check": [
+  "In the laboratory the signal is a fixed random network, so model quality can be measured without label noise. Each dot compares two numbers: the price from the formula, and how far a choice's learning curve sits to the side of the squared-error curve once every choice has had its own learning-rate search at every sample size.",
+  "Over {synth_count} comparisons the median error is {synth_median_error}, with nothing fitted. The orange dots change the network: narrower, wider, deeper, trained by SGD or Muon, or replaced by a GRU reading sequences. For losses on a single output the price belongs to the label and stays put. Token models (hollow) put sixteen outputs on the network, and how fast that learns depends on the rest of it.",
+  "The stragglers above the line are token models read by their expected value. Theory says that wastes most of what cross-entropy offers. Networks do not care: their outputs all learn one direction, so every way of reading them gives the same forecast. The stragglers below it are losses with a corner at zero on Laplace noise."
+ ],
+ "market_title": "Seventeen billion order-book updates",
+ "market": [
+  "Ten crypto futures, every change of the best quote and every trade from May 2023 to March 2024. For each market, horizon and training choice two numbers were committed before the networks were trained. One is the price κ. The other is the alignment A, which measures bias: how useful the thing a label teaches is for the return you want. With the squared-error curve they fix every other learning curve in advance.",
+  "Over {law_points} combinations the formula misses the measured correlation by {law_error} in the median, calls the direction of large changes right {sign_right_big} of the time and explains {law_r2} of the variation in gains. The chart shows averages over markets. With little data they sit on the line. With all of it the formula still ranks the choices but is too kind to them, by about {avg_bias_full} points.",
+  "The same prices held when networks were given raw order flow in place of engineered features: over {raw_count} comparisons registered and measured price have a log-correlation of {raw_corr}, and the best label changes the correlation by {raw_small_30_best_label_path_and_flow} with little data and {raw_full_30_best_label_path_and_flow} with all of it.",
+  "Below, pick a market, a horizon and a row of the table to see its learning curve."
+ ],
+ "rules": [
+  [
+   "Divide returns by their volatility, then leave the loss alone.",
+   "Raw returns cost {behind_small_60_raw_returns} of the correlation at 60 seconds with little data and {behind_full_60_raw_returns} with all of it. Once that is fixed no loss beat squared error with all the data."
+  ],
+  [
+   "Spend the effort on the label.",
+   "The best label is the average forecast behind outcomes like the one that followed. Fitted by a small regression on the price path and order flow after the forecast, it was worth {m_10_best_label_path_and_flow}, {m_30_best_label_path_and_flow} and {m_60_best_label_path_and_flow} times squared error at 10, 30 and 60 seconds."
+  ],
+  [
+   "Pretrain on the quiet label, fine-tune on the true return.",
+   "At 60 seconds this gains {two_first_60} with 1/128 of the data and {two_last_60} with all of it. The quiet label alone ends {path_behind_60} behind."
+  ],
+  [
+   "Let the noise set the batch size.",
+   "Optimisers feel batch times signal-to-noise. The best batch went from {best_batch_1} to {best_batch_0.1} to {best_batch_0.01} as the signal-to-noise ratio fell from 1 to 0.1 to 0.01, and the best learning rate did not move."
+  ],
+  [
+   "Count signal per token.",
+   "A network has to learn what each return token means before tokens help. The cost depends on samples times signal-to-noise per token: at one unit it takes {vocab_lo_1} to {vocab_hi_1} off the correlation, from four units on at most {vocab_hi_4}. Networks trained on order flow fall on the same curve as the laboratory. At one-minute signal-to-noise, 1,024 tokens need some {need_1024_60} samples."
+  ]
+ ],
+ "broke": [
+  [
+   "Small differences between losses, market by market.",
+   "Registered and measured prices of the eight choices that only transform the return have a log-correlation of {ret_corr}. I had asked for 0.7. Data buys so little here that one percent of error in the correlation moves a measured price by {one_percent}."
+  ],
+  [
+   "The price alone.",
+   "For losses on real returns the alignment does all the work and the price adds nothing. For labels built from other outcomes both are needed: each alone explains less than nothing, together {r2_out_both}."
+  ],
+  [
+   "Bias as a constant.",
+   "The formula gives each label one alignment for every sample size. That is right for small samples and too kind by {off_ridge_0} with all the data. Networks that have seen more learn finer functions of their inputs, and those are where labels disagree. For robust losses the disagreement is about large moves: at 60 seconds Huber gives up {tail_huber_body_60} of the correlation with moves up to two standard deviations and {tail_huber_excess_60} with what lies beyond."
+  ],
+  [
+   "The first second.",
+   "The best label leans on what happens right after the forecast. If you can only trade a second later, its gain at 60 seconds with 5,000 samples falls from {late0_flow_small_60} to {late1_flow_small_60}. With the label's clock started when you can trade, it is {lat_second_path}."
+  ]
+ ],
+ "footer": "Data: Binance public archive, none of it redistributed here. Networks of 500 to 70,000 parameters, trained on four CPU cores. The correlation is not money: before costs the strongest tenth of forecasts earns {edge10_60} basis points at 60 seconds, less than a retail fee. Built with Claude Code, which wrote the code, ran the experiments and drafted the text."
+}

@@ -1,0 +1,93 @@
+fisher:
+  type: article
+  title: On the mathematical foundations of theoretical statistics
+  author: Fisher, R. A.
+  date: 1922
+  parent: {type: periodical, title: Philosophical Transactions of the Royal Society A, volume: 222}
+  page-range: 309-368
+huber:
+  type: article
+  title: Robust estimation of a location parameter
+  author: Huber, Peter J.
+  date: 1964
+  parent: {type: periodical, title: The Annals of Mathematical Statistics, volume: 35, issue: 1}
+  page-range: 73-101
+kish:
+  type: book
+  title: Survey Sampling
+  author: Kish, Leslie
+  date: 1965
+  publisher: Wiley
+cks:
+  type: article
+  title: The price impact of order book events
+  author: ["Cont, Rama", "Kukanov, Arseniy", "Stoikov, Sasha"]
+  date: 2014
+  parent: {type: periodical, title: Journal of Financial Econometrics, volume: 12, issue: 1}
+  page-range: 47-88
+mccandlish:
+  type: article
+  title: An empirical model of large-batch training
+  author: ["McCandlish, Sam", "Kaplan, Jared", "Amodei, Dario", "OpenAI Dota Team"]
+  date: 2018
+  parent: {type: periodical, title: "arXiv:1812.06162"}
+rolnick:
+  type: article
+  title: Deep learning is robust to massive label noise
+  author: ["Rolnick, David", "Veit, Andreas", "Belongie, Serge", "Shavit, Nir"]
+  date: 2017
+  parent: {type: periodical, title: "arXiv:1705.10694"}
+cui:
+  type: article
+  title: "Generalization error rates in kernel regression: the crossover from the noiseless to noisy regime"
+  author: ["Cui, Hugo", "Loureiro, Bruno", "Krzakala, Florent", "Zdeborová, Lenka"]
+  date: 2021
+  parent: {type: periodical, title: "arXiv:2105.15004"}
+farebrother:
+  type: article
+  title: "Stop regressing: training value functions via classification for scalable deep RL"
+  author: ["Farebrother, Jesse", "Orbay, Jordi", "Vuong, Quan", "Taïga, Adrien Ali", "Chebotar, Yevgen", "Xiao, Ted", "Irpan, Alex", "Levine, Sergey", "Castro, Pablo Samuel", "Faust, Aleksandra", "Kumar, Aviral", "Agarwal, Rishabh"]
+  date: 2024
+  parent: {type: periodical, title: "arXiv:2403.03950"}
+rowland:
+  type: article
+  title: The statistical benefits of quantile temporal-difference learning for value estimation
+  author: ["Rowland, Mark", "Tang, Yunhao", "Lyle, Clare", "Munos, Rémi", "Bellemare, Marc G.", "Dabney, Will"]
+  date: 2023
+  parent: {type: periodical, title: "arXiv:2305.18388"}
+saddle:
+  type: article
+  title: "Saddle-to-saddle dynamics in deep ReLU networks: low-rank bias in the first saddle escape"
+  author: ["Bantzis, Ioannis", "Simon, James B.", "Jacot, Arthur"]
+  date: 2025
+  parent: {type: periodical, title: "arXiv:2505.21722"}
+horizon:
+  type: article
+  title: "The label horizon paradox: rethinking supervision targets in financial forecasting"
+  author: ["Song, Chen-Hui", "Liu, Shuoling", "Chen, Liyuan"]
+  date: 2026
+  parent: {type: periodical, title: "arXiv:2602.03395"}
+vocabulary:
+  type: article
+  title: "The price of a vocabulary: finite-sample laws for time-series tokenization"
+  author: ["Hu, Lining", "Liu, Ting", "Fu, Yuzhuo"]
+  date: 2026
+  parent: {type: periodical, title: "arXiv:2612.05476"}
+surrogate:
+  type: article
+  title: "The surrogate index: combining short-term proxies to estimate long-term treatment effects more rapidly and precisely"
+  author: ["Athey, Susan", "Chetty, Raj", "Imbens, Guido W.", "Kang, Hyunseung"]
+  date: 2024
+  parent: {type: periodical, title: "arXiv:1603.09326"}
+privileged:
+  type: article
+  title: Unifying distillation and privileged information
+  author: ["Lopez-Paz, David", "Bottou, Léon", "Schölkopf, Bernhard", "Vapnik, Vladimir"]
+  date: 2015
+  parent: {type: periodical, title: "arXiv:1511.03643"}
+ladder:
+  type: article
+  title: The supervision ladder for tabular foundation models
+  author: ["Maringgele, Tobias"]
+  date: 2026
+  parent: {type: periodical, title: "arXiv:2612.28081"}

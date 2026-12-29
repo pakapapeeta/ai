@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Priced in data</title>
+<meta name="claude:search" content="An interactive research note on training models when labels are almost all noise, as market returns are. Slide six learning curves onto one, price a loss function before training with three sliders, and compare registered predictions with measured learning curves for ten crypto futures. White page, serif headings, blue and orange charts. Also: relative efficiency, scaling laws, order flow, loss functions.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:wght@400;600&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#14161a,#eceef1);--soft:light-dark(#5b626d,#a3abb7);--rule:light-dark(#d9dde3,#343a43);--grid:light-dark(#e8eaee,#272c33);
+--theory:light-dark(#1b64be,#5aa2f0);--measured:light-dark(#d9540f,#f07a3a);--wash:light-dark(#f2f6fc,#1a2029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.58 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+main,footer{max-width:1200px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+h1,h2{font-family:"STIX Two Text",Georgia,serif;font-weight:600;letter-spacing:-.005em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.3vw,50px);line-height:1.06}
+h2{font-size:clamp(25px,2.7vw,33px);line-height:1.12;margin-bottom:14px}
+p{margin:0 0 14px;max-width:66ch}a{color:var(--theory)}
+section{padding:clamp(40px,6vw,72px) 0;border-top:1px solid var(--rule)}
+.first{border:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,4vw,56px);align-items:center;padding-top:clamp(24px,4vw,52px)}
+.first p{margin-top:18px}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,4vw,56px)}
+.by{color:var(--soft);font-size:15px}
+figure{margin:0}figcaption{color:var(--soft);font-size:15px;margin-top:8px;max-width:70ch}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+svg text{font:13px "Source Sans 3",system-ui,sans-serif;fill:var(--soft)}svg .strong{fill:var(--ink);font-weight:600}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 14px;margin-top:10px}
+label,.lab{font-size:15px}output{font-size:15px;font-weight:600;min-width:5.5ch;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--theory);background:transparent}
+.knobs{display:grid;gap:14px;margin-top:22px}.knobs div{display:grid;grid-template-columns:minmax(0,1fr) auto}.knobs input{grid-column:1/-1}
+select{font:16px "Source Sans 3",system-ui,sans-serif;height:44px;padding:0 10px;border:1px solid var(--soft);border-radius:0;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--theory);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin:6px 0 18px}.row label{display:grid;gap:4px}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;color:var(--soft);margin:0 0 10px;padding:0;list-style:none}
+.key i{display:inline-block;width:20px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:7px}.key .dot{width:10px;height:10px;border:0;border-radius:50%}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-weight:600;text-align:right;color:var(--soft);vertical-align:bottom}td{text-align:right}th:first-child,td:first-child{text-align:left}
+th,td{padding:7px 10px 7px 0;border-bottom:1px solid var(--grid)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--wash)}tr[aria-selected=true]{background:var(--wash);font-weight:600}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 11px;font-size:14px;line-height:1.35;max-width:270px;opacity:0}
+.note{color:var(--soft);font-size:15px;margin-top:10px}details{margin-top:14px;font-size:15px}summary{cursor:pointer;color:var(--soft);min-height:32px}
+ol.rules{margin:0;padding:0;list-style:none;display:grid;gap:18px}ol.rules li{border-top:1px solid var(--rule);padding-top:14px}ol.rules b{display:block;font-family:"STIX Two Text",Georgia,serif;font-weight:600;font-size:20px;line-height:1.25;margin-bottom:3px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+footer{border-top:1px solid var(--rule);padding-block:28px 48px;color:var(--soft);font-size:15px}
+@media(max-width:820px){.first,.split,.two{grid-template-columns:minmax(0,1fr)}body{font-size:16px}}
+@media(max-width:600px){table{font-size:13.5px}.scroll td:first-child,.scroll th:first-child{position:sticky;left:0;background:var(--bg);max-width:38vw}}
+</style>
+</head>
+<body>
+<main>
+<section class="first">
+  <div>
+    <h1>{{headline}}</h1>
+    {{lede}}
+  </div>
+  <figure>
+    <svg id="collapse" height="430" role="img" aria-label="Six learning curves at six noise levels. As each sample is counted by its signal-to-noise ratio they fall on one line."></svg>
+    <div class="ctl"><label for="alpha">count samples</label><input id="alpha" type="range" min="0" max="1" step="0.01" value="0"><span class="lab">count signal</span></div>
+    <figcaption>Small networks trained on labels that are between 50% and 99.7% noise. Drag the slider: each sample is counted as SNR<sup>α</sup>. At the right-hand end the six curves are one.</figcaption>
+  </figure>
+</section>
+
+<section class="split" id="price">
+  <div>
+    <h2>Price a loss before you train</h2>
+    <p>Pick what your labels look like. The bars show how many samples of ordinary squared-error training each sample is worth under another loss. Nothing here is fitted: it is the efficiency of an estimator, a hundred-year-old idea, computed in your browser from the shape of the noise.</p>
+    <div class="knobs">
+      <div><label for="nu">Fat tails (Student-t degrees of freedom)</label><output id="nuO" for="nu"></output><input id="nu" type="range" min="0" max="100" value="80"></div>
+      <div><label for="tick">Price tick, relative to a typical move</label><output id="tickO" for="tick"></output><input id="tick" type="range" min="0" max="2" step="0.05" value="0"></div>
+      <div><label for="vol">How much volatility varies (log sd)</label><output id="volO" for="vol"></output><input id="vol" type="range" min="0" max="1.2" step="0.05" value="0.7"></div>
+    </div>
+  </div>
+  <figure>
+    <svg id="bars" height="372" role="img" aria-label="Bar chart of the price of each training choice for the chosen noise."></svg>
+    <figcaption id="barsCap"></figcaption>
+    <svg id="shape" height="210" role="img" aria-label="The best label as a function of the return, against the return itself and its sign." style="margin-top:22px"></svg>
+    <figcaption>What each loss hears when a return arrives. The best pull (blue) is the average signal behind a return of that size. When tails are fat it bends back: a very large move says little about the forecast.</figcaption>
+  </figure>
+</section>
+
+<section id="check">
+  <h2>Predicted first, then measured</h2>
+  <div class="split">
+    <div>{{check}}</div>
+    <figure>
+      <ul class="key"><li><i class="dot" style="background:var(--theory)"></i>two-layer networks</li><li><i class="dot" style="background:var(--measured)"></i>other sizes, optimisers and architectures</li></ul>
+      <svg id="scatter" height="440" role="img" aria-label="Scatter of measured against predicted price; points lie close to the diagonal."></svg>
+      <details><summary>All comparisons as a table</summary><div class="scroll" id="scatterT"></div></details>
+    </figure>
+  </div>
+</section>
+
+<section id="market">
+  <h2>{{market_title}}</h2>
+  <div class="split">
+    <div>{{market}}</div>
+    <figure>
+      <ul class="key"><li><i class="dot" style="background:var(--theory)"></i>with 2,500 to 3,700 samples</li><li><i class="dot" style="background:var(--measured)"></i>with all the data</li></ul>
+      <svg id="gains" height="400" role="img" aria-label="Scatter of measured against called-for gains in correlation; points lie close to the diagonal, those with all the data a little below it."></svg>
+      <figcaption>Gains over squared error, averaged over the ten markets. Each dot is one training choice at one horizon.</figcaption>
+    </figure>
+  </div>
+  <div class="row"><label for="sym">Market<select id="sym"></select></label><label for="hor">Forecast horizon<select id="hor"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60" selected>60 seconds</option></select></label></div>
+  <div class="two">
+    <figure>
+      <ul class="key"><li><i style="border-color:var(--soft)"></i>squared error, measured</li><li><i style="border-color:var(--theory);border-top-style:dashed"></i><span id="kPred"></span></li><li><i class="dot" style="background:var(--measured)"></i>measured</li></ul>
+      <svg id="curves" height="390" role="img" aria-label="Out-of-sample correlation against training samples for the chosen market and training choice."></svg>
+      <figcaption id="curveCap"></figcaption>
+    </figure>
+    <div><div class="scroll"><table id="choices"><thead><tr><th>Training choice</th><th>price κ</th><th>alignment A</th><th>gain<br>called for</th><th>gain<br>measured</th></tr></thead><tbody></tbody></table></div><p class="note">Gains are in the correlation on test days, against squared error, with all the training data. Price and alignment were fixed before training; the gain called for follows from them and the grey curve.</p></div>
+  </div>
+</section>
+
+<section class="two" id="use">
+  <div>
+    <h2>What to do with it</h2>
+    <ol class="rules">{{rules}}</ol>
+  </div>
+  <div>
+    <h2>Where it broke</h2>
+    <ol class="rules">{{broke}}</ol>
+  </div>
+</section>
+</main>
+<footer>{{footer}}</footer>
+<div id="tip" role="status"></div>
+<script>
+{
+const D = /*DATA*/null;
+const $ = i => document.getElementById(i), NS = "http://www.w3.org/2000/svg";
+const el = (p, t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; p.append(e); return e; };
+const clear = s => { s.replaceChildren(); return [s.clientWidth || 600, +s.getAttribute("height")]; };
+const compact = v => v >= 1e6 ? +(v / 1e6).toPrecision(3) + "M" : v >= 1e3 ? +(v / 1e3).toPrecision(3) + "k" : String(+v.toPrecision(3));
+const px = v => v >= 10 ? v.toFixed(0) + "×" : v >= 0.095 ? v.toFixed(2) + "×" : "<0.1×";
+const tip = $("tip");
+const show = (e, lines) => { tip.replaceChildren(...lines.map((l, i) => { const d = document.createElement("div"); d.textContent = l; if (!i) d.style.fontWeight = 600; return d; }));
+  const w = tip.offsetWidth, x = Math.min(innerWidth - w - 8, e.clientX + 14); tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + "px"; tip.style.opacity = 1; };
+const hide = () => tip.style.opacity = 0;
+const decades = (a, b) => { const o = []; for (let k = Math.ceil(a - 1e-9); k <= b + 1e-9; k++) o.push(10 ** k); return o; };
+
+/* ---- 1. the collapse ---- */
+const cs = $("collapse"), alpha = $("alpha");
+function drawCollapse() {
+  const [W, H] = clear(cs), a = +alpha.value, L = 46, R = 14, T = 16, B = 46, C = D.collapse;
+  const xs = C.T.map((r, i) => r.map(t => Math.log10(t * C.snr[i] ** a)));
+  const all = xs.flat(), x0 = Math.min(...all) - .12, x1 = Math.max(...all) + .12, y0 = Math.log(.045), y1 = Math.log(.225);
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (y1 - Math.log(v)) / (y1 - y0) * (H - T - B);
+  for (const v of [.05, .1, .2]) { el(cs, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)"}); el(cs, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v * 100 + "%"); }
+  for (const v of decades(x0, x1)) { const x = X(Math.log10(v)); el(cs, "line", {x1: x, x2: x, y1: T, y2: H - B, stroke: "var(--grid)"}); el(cs, "text", {x, y: H - B + 19, "text-anchor": "middle"}, compact(v)); }
+  el(cs, "text", {x: L, y: T - 3}, "share of the true signal missed");
+  el(cs, "text", {x: W - R, y: H - 6, "text-anchor": "end"}, a > .995 ? "training samples × signal-to-noise ratio" : a < .005 ? "training samples" : `training samples × SNR^${a.toFixed(2)}`);
+  C.snr.forEach((s, i) => {
+    const pts = C.missed[i].map((m, j) => [X(xs[i][j]), Y(m)]), op = .38 + .62 * i / (C.snr.length - 1);
+    el(cs, "path", {d: "M" + pts.map(p => p.map(v => v.toFixed(1)).join()).join("L"), fill: "none", stroke: "var(--theory)", "stroke-width": 2.2, "stroke-opacity": op, "stroke-linejoin": "round"});
+    pts.forEach((p, j) => { el(cs, "circle", {cx: p[0], cy: p[1], r: 4.2, fill: "var(--theory)", "fill-opacity": op, stroke: "var(--bg)", "stroke-width": 1.5});
+      const h = el(cs, "circle", {cx: p[0], cy: p[1], r: 13, fill: "transparent"}); h.onpointermove = e => show(e, [(100 * C.missed[i][j]).toFixed(1) + "% missed", `SNR ${s}, ${compact(C.T[i][j])} samples`]); h.onpointerleave = hide; });
+    if (a < .55) { const q = pts[pts.length - 1]; el(cs, "text", {x: q[0], y: q[1] + 21, "text-anchor": "middle", opacity: Math.max(0, 1 - a / .5)}, s); }
+  });
+  if (a < .5) el(cs, "text", {x: X(xs[0][5]) - 14, y: Y(C.missed[0][5]) + 21, "text-anchor": "end", opacity: Math.max(0, 1 - a / .5)}, "SNR");
+}
+alpha.oninput = () => { auto = 0; drawCollapse(); };
+let auto = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+if (!auto) alpha.value = 1;
+const t0 = performance.now() + 1100;
+requestAnimationFrame(function step(t) { if (!auto) return; const u = Math.min(1, Math.max(0, (t - t0) / 1900)); alpha.value = u * u * (3 - 2 * u); drawCollapse(); if (u < 1) requestAnimationFrame(step); else auto = 0; });
+
+/* ---- 2. price a loss ---- */
+const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, .1208650973866179e-2, -.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015; for (const k of c) s += k / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+function noiseLaw(nu, tick) {
+  const gauss = nu > 60, s = gauss ? 1 : Math.sqrt((nu - 2) / nu), c = gauss ? -.5 * Math.log(2 * Math.PI) : lg((nu + 1) / 2) - lg(nu / 2) - .5 * Math.log(nu * Math.PI) - Math.log(s);
+  const pdf = z => Math.exp(gauss ? c - z * z / 2 : c - (nu + 1) / 2 * Math.log1p(z * z / (nu * s * s))), score = z => gauss ? z : (nu + 1) * z / (nu * s * s + z * z);
+  const z = [], w = [], h = [];
+  if (tick < .01) for (let i = -6000; i <= 6000; i++) { const u = i / 6000 * 9.5, v = Math.sinh(u) * .05; z.push(v); w.push(pdf(v) * Math.cosh(u)); h.push(score(v)); }
+  else { const G = [[0, .5688888889], [.5384693101, .4786286705], [-.5384693101, .4786286705], [.9061798459, .2369268851], [-.9061798459, .2369268851]], n = Math.ceil(60 / tick);
+    for (let k = -n; k <= n; k++) { const m = k * tick; let p = 0; for (const [x, q] of G) p += q * pdf(m + x * tick / 2) * tick / 2; if (p < 1e-13) continue; z.push(m); w.push(p); h.push((pdf(m - tick / 2) - pdf(m + tick / 2)) / p); } }
+  const S = w.reduce((a, b) => a + b, 0); return {z, w: w.map(v => v / S), h, score, gauss};
+}
+const E = (L, f) => { let s = 0; for (let i = 0; i < L.z.length; i++) s += L.w[i] * f(L.z[i], L.h[i]); return s; };
+const eff = (L, g) => { const m = E(L, g); return E(L, (z, h) => g(z, h) * h) ** 2 / E(L, (z, h) => (g(z, h) - m) ** 2); };
+function tokens(L, K) { const o = []; let c = 0, last = -1; for (let i = 0; i < L.z.length; i++) { let b = Math.min(K - 1, Math.floor((c + L.w[i] / 2) * K)); if (b !== last) o.push([0, 0]); o[o.length - 1][0] += L.w[i]; o[o.length - 1][1] += L.w[i] * L.h[i]; last = b; c += L.w[i]; } return o.reduce((s, [p, q]) => s + q * q / p, 0); }
+const clip = (z, c) => Math.max(-c, Math.min(c, z));
+const nuOf = v => v >= 100 ? 1e9 : 2.15 * Math.exp((100 - v) / 100 * 0) * Math.pow(30 / 2.15, v / 99);
+let law;
+function drawPrices() {
+  const nu = nuOf(100 - +$("nu").value), tick = +$("tick").value, vol = +$("vol").value;
+  $("nuO").textContent = nu > 60 ? "Gaussian" : nu.toFixed(1); $("tickO").textContent = tick ? tick.toFixed(2) : "none"; $("volO").textContent = vol.toFixed(2);
+  law = noiseLaw(nu, tick); const ref = eff(law, z => z);
+  const rows = [["Squared error, raw returns", Math.exp(-4 * vol * vol)], ["Squared error", 1], ["Labels clipped at 3", eff(law, z => clip(z, 3)) / ref], ["Huber", eff(law, z => clip(z, 1)) / ref],
+    ["Direction only", eff(law, z => Math.sign(z)) / ref], ["Tokens: down, flat, up", tokens(law, 3) / ref], ["16 tokens, cross-entropy", tokens(law, 16) / ref], ["Best possible", eff(law, (z, h) => h) / ref]];
+  const s = $("bars"), [W, H] = clear(s), L = Math.min(190, W * .42), R = 52, max = Math.max(2.2, ...rows.map(r => r[1])) * 1.02, X = v => L + v / max * (W - L - R), dy = (H - 26) / rows.length;
+  const st = max > 8 ? 4 : max > 4 ? 2 : max > 2.5 ? 1 : .5; for (let v = 0; v <= max; v += st) { el(s, "line", {x1: X(v), x2: X(v), y1: 0, y2: H - 24, stroke: v === 1 ? "var(--soft)" : "var(--grid)"}); el(s, "text", {x: X(v), y: H - 6, "text-anchor": "middle"}, v + "×"); }
+  rows.forEach(([n, v], i) => { const y = i * dy + dy / 2; el(s, "text", {x: L - 12, y: y + 5, "text-anchor": "end", class: "strong", style: "font-weight:400"}, n);
+    const r = Math.max(1.5, X(v) - L); el(s, "path", {d: `M${L},${y - 9}h${r - 3}q3,0 3,3v12q0,3 -3,3h${-(r - 3)}z`, fill: i === 7 ? "var(--theory)" : i === 1 ? "var(--soft)" : "var(--theory)", "fill-opacity": i === 7 ? 1 : i === 1 ? .7 : .62});
+    el(s, "text", {x: X(v) + 8, y: y + 5, class: "strong"}, px(v)); });
+  const b = rows[7][1], zero = tick ? law.w[law.z.indexOf(0)] : 0;
+  $("barsCap").textContent = (b < 1.04 ? "With these labels squared error is close to the best you can do." : `Squared error leaves ${(100 * (1 - 1 / b)).toFixed(0)}% of the data on the table here.`) + (zero > .05 ? ` ${(100 * zero).toFixed(0)}% of returns are exactly zero.` : "") + " Prices assume a weak signal, as in markets.";
+  const q = $("shape"), [w, h2] = clear(q), l = 14, zm = 6, x = z => l + (z + zm) / (2 * zm) * (w - 2 * l), nr = f => { let m = 0; for (let i = 0; i < law.z.length; i++) if (Math.abs(law.z[i]) <= zm) m = Math.max(m, Math.abs(f(law.z[i], law.h[i]))); return m || 1; };
+  const y = v => 16 + (1 - v) / 2 * (h2 - 44); el(q, "line", {x1: l, x2: w - l, y1: y(0), y2: y(0), stroke: "var(--rule)"}); el(q, "line", {x1: x(0), x2: x(0), y1: 12, y2: h2 - 28, stroke: "var(--rule)"});
+  for (const v of [-6, -4, -2, 0, 2, 4, 6]) el(q, "text", {x: x(v), y: h2 - 8, "text-anchor": "middle"}, v);
+  const curve = (f, a) => { const m = nr(f), p = []; law.z.forEach((z, i) => { if (Math.abs(z) <= zm) p.push(x(z).toFixed(1) + "," + y(f(z, law.h[i]) / m * .94).toFixed(1)); }); el(q, "path", {d: "M" + p.join("L"), fill: "none", ...a}); };
+  curve(z => z, {stroke: "var(--soft)", "stroke-width": 1.6}); curve((z, h) => h, {stroke: "var(--theory)", "stroke-width": 2.6, "stroke-linejoin": "round"});
+  el(q, "text", {x: x(6) - 2, y: y(.94) - 5 < 12 ? 12 : y(.94) - 5, "text-anchor": "end"}, "squared error"); el(q, "text", {x: x(-6) + 2, y: 14, class: "strong"}, "best pull"); el(q, "text", {x: w - l, y: y(0) + 18, "text-anchor": "end"}, "return, in standard deviations");
+}
+for (const i of ["nu", "tick", "vol"]) $(i).oninput = drawPrices;
+
+/* ---- 3. predicted against measured ---- */
+function drawScatter() {
+  const s = $("scatter"), [W, H] = clear(s), L = 46, R = 12, T = 12, B = 44, a = Math.log(.11), b = Math.log(4), X = v => L + (Math.log(v) - a) / (b - a) * (W - L - R), Y = v => T + (b - Math.log(v)) / (b - a) * (H - T - B);
+  for (const v of [.125, .25, .5, 1, 2, 4]) { el(s, "line", {x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: "var(--grid)"}); el(s, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)"}); el(s, "text", {x: X(v), y: H - B + 18, "text-anchor": "middle"}, v); el(s, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v); }
+  el(s, "line", {x1: X(.115), y1: Y(.115), x2: X(3.9), y2: Y(3.9), stroke: "var(--soft)", "stroke-width": 1.2});
+  el(s, "text", {x: W - R, y: H - 5, "text-anchor": "end"}, "price predicted from the noise alone"); el(s, "text", {x: L + 6, y: T + 12}, "price measured by training networks");
+  D.scatter.forEach(r => { const c = r.arch ? "var(--measured)" : "var(--theory)", x = X(r.p), y = Y(r.m); el(s, "line", {x1: x, x2: x, y1: Y(r.lo), y2: Y(r.hi), stroke: c, "stroke-opacity": .35, "stroke-width": 1.4}); el(s, "circle", {cx: x, cy: y, r: r.tok ? 4 : 4.6, fill: r.tok ? "var(--bg)" : c, stroke: r.tok ? c : "var(--bg)", "stroke-width": r.tok ? 1.8 : 1.4});
+    const h = el(s, "circle", {cx: x, cy: y, r: 12, fill: "transparent"}); h.onpointermove = e => show(e, [r.n, `${r.w}`, `predicted ${r.p.toFixed(2)}, measured ${r.m.toFixed(2)}`]); h.onpointerleave = hide; });
+}
+{ const t = document.createElement("table"), h = t.createTHead().insertRow(); for (const v of ["Choice", "Setting", "Predicted", "Measured"]) { const c = document.createElement("th"); c.textContent = v; h.append(c); } const b = t.createTBody(); for (const r of D.scatter) { const q = b.insertRow(); q.style.cursor = "default"; for (const v of [r.n, r.w, r.p.toFixed(2), r.m.toFixed(2)]) q.insertCell().textContent = v; } $("scatterT").append(t); }
+
+/* ---- 4. order flow ---- */
+function drawGains() {
+  const s = $("gains"), [W, H] = clear(s), L = 50, R = 12, T = 12, B = 44, a = -.19, b = .31, X = v => L + (v - a) / (b - a) * (W - L - R), Y = v => T + (b - v) / (b - a) * (H - T - B), pc = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(100 * v).toFixed(Math.abs(v) < .0995 && v % .1 ? 1 : 0) + "%";
+  for (const v of [-.1, 0, .1, .2, .3]) { const c = v ? "var(--grid)" : "var(--rule)"; el(s, "line", {x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: c}); el(s, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: c}); el(s, "text", {x: X(v), y: H - B + 18, "text-anchor": "middle"}, pc(v)); el(s, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, pc(v)); }
+  el(s, "line", {x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), stroke: "var(--soft)", "stroke-width": 1.2});
+  el(s, "text", {x: W - R, y: H - 5, "text-anchor": "end"}, "gain the formula called for"); el(s, "text", {x: L + 6, y: T + 12}, "gain measured");
+  for (const r of D.gains) { const x = X(r.c), y = Y(r.m); el(s, "circle", {cx: x, cy: y, r: 4.6, fill: r.all ? "var(--measured)" : "var(--theory)", stroke: "var(--bg)", "stroke-width": 1.4});
+    const h = el(s, "circle", {cx: x, cy: y, r: 10, fill: "transparent"}); h.onpointermove = e => show(e, [r.n, `${r.h} seconds, ${r.all ? "all the data" : "least data"}, ${r.k} markets`, `called for ${pc(r.c)}, measured ${pc(r.m)}`]); h.onpointerleave = hide; }
+}
+const sym = $("sym"), hor = $("hor"); let pick = D.market.names.indexOf("best label, path and flow");
+for (const s of D.market.symbols) { const o = document.createElement("option"); o.value = s; o.textContent = s.replace("USDT", ""); sym.append(o); }
+sym.value = D.market.symbols.includes("ETHUSDT") ? "ETHUSDT" : D.market.symbols[0];
+function drawMarket() {
+  const c = D.market.cells[sym.value + "|" + hor.value], M = D.market, ref = c.ic[0], me = c.ic[pick], K = c.k[pick], A = c.a[pick];
+  const s = $("curves"), [W, H] = clear(s), L = 48, R = 12, T = 12, B = 44, x0 = Math.log(c.T[0]) - .15, x1 = Math.log(c.T[c.T.length - 1]) + .15;
+  const pred = K < .05 ? c.T.map(() => null) : c.pred[pick], vals = [...ref, ...me, ...pred.filter(v => v != null)];
+  const lo = Math.max(0, Math.min(...vals) * .93), hi = Math.max(...vals) * 1.04, X = t => L + (Math.log(t) - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const step = [.005, .01, .02, .05].find(d => (hi - lo) / d < 7) || .1; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { el(s, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)"}); el(s, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v.toFixed(step < .01 ? 3 : 2)); }
+  for (const v of [3e3, 1e4, 3e4, 1e5, 3e5, 1e6]) if (Math.log(v) > x0 && Math.log(v) < x1) { el(s, "line", {x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: "var(--grid)"}); el(s, "text", {x: X(v), y: H - B + 18, "text-anchor": "middle"}, compact(v)); }
+  const path = (v, a) => { const p = v.map((q, i) => q == null ? null : X(c.T[i]).toFixed(1) + "," + Y(q).toFixed(1)).filter(Boolean); if (p.length > 1) el(s, "path", {d: "M" + p.join("L"), fill: "none", "stroke-linejoin": "round", ...a}); };
+  path(ref, {stroke: "var(--soft)", "stroke-width": 2.2}); if (pick) { path(pred, {stroke: "var(--theory)", "stroke-width": 2.2, "stroke-dasharray": "7 5"}); }
+  c.T.forEach((t, i) => { if (pick) el(s, "circle", {cx: X(t), cy: Y(me[i]), r: 5, fill: "var(--measured)", stroke: "var(--bg)", "stroke-width": 1.5}); });
+  const cross = el(s, "line", {y1: T, y2: H - B, stroke: "var(--soft)", opacity: 0}), hit = el(s, "rect", {x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent"});
+  hit.onpointermove = e => { const r = s.getBoundingClientRect(), u = e.clientX - r.left; let i = 0; c.T.forEach((t, j) => { if (Math.abs(X(t) - u) < Math.abs(X(c.T[i]) - u)) i = j; }); cross.setAttribute("x1", X(c.T[i])); cross.setAttribute("x2", X(c.T[i])); cross.setAttribute("opacity", 1);
+    show(e, [compact(c.T[i]) + " training samples", "squared error " + ref[i].toFixed(4), ...(pick ? ["registered " + (pred[i] == null ? "n/a" : pred[i].toFixed(4)), "measured " + me[i].toFixed(4)] : [])]); };
+  hit.onpointerleave = () => { hide(); cross.setAttribute("opacity", 0); };
+  el(s, "text", {x: W - R, y: H - 5, "text-anchor": "end"}, "training samples"); el(s, "text", {x: L + 6, y: T + 12}, "IC on the test days");
+  $("kPred").textContent = pick ? `${M.names[pick]}: registered curve` : "pick a training choice in the table";
+  $("curveCap").textContent = pick ? (K < .05 ? "The registered price is close to zero, so the formula has no curve to draw: it says squared error on raw returns learns next to nothing from this much data." : `The dashed line is the grey one, moved: ${K.toFixed(2)}× more data, ${A.toFixed(2)}× the correlation. Both numbers were fixed before this label was trained on.`) : "The reference: squared error on volatility-normalised returns.";
+  const b = $("choices").tBodies[0]; b.replaceChildren(); M.names.forEach((n, i) => { const r = b.insertRow(); r.tabIndex = 0; r.setAttribute("aria-selected", i === pick); const f = v => v < .05 ? "<0.05" : v >= 10 ? v.toFixed(1) : v.toFixed(2), end = c.T.length - 1, g = v => v == null ? "–" : (v >= ref[end] ? "+" : "−") + Math.abs(100 * (v / ref[end] - 1)).toFixed(1) + "%";
+    for (const v of [n, i ? f(c.k[i]) : "1", i ? c.a[i].toFixed(2) : "1", i && c.k[i] >= .05 ? g(c.pred[i][end]) : "–", i ? g(c.ic[i][end]) : "–"]) r.insertCell().textContent = v; r.onclick = () => { pick = i; drawMarket(); }; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick = i; drawMarket(); $("choices").tBodies[0].rows[i].focus(); } }; });
+}
+sym.onchange = hor.onchange = drawMarket;
+
+const all = () => { drawCollapse(); drawPrices(); drawScatter(); drawGains(); drawMarket(); }; all();
+let w0 = innerWidth; addEventListener("resize", () => { if (innerWidth !== w0) { w0 = innerWidth; all(); } });
+document.fonts?.ready.then(all);
+}
+</script>
+</body>
+</html>
