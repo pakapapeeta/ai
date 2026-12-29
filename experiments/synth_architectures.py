@@ -69,15 +69,12 @@ def fast(snr, Ts, seeds, lrs, width=48, depth=2, sgd=False):
         sw.Fit = base
 
 
-def slow(snr, Ts, seeds, lrs, teacher, **kw):
-    E = np.empty((len(CASES), len(Ts), len(lrs), seeds))
-    scal = [i for i, c in enumerate(CASES.values()) if c[3].out_dim == 1]
-    toks = [i for i in range(len(CASES)) if i not in scal]
-    for grp in (scal, toks):
-        cs = [
-            Condition(list(CASES.values())[i][3], list(CASES.values())[i][0], snr, vol=list(CASES.values())[i][4])
-            for i in grp
-        ]
+def slow(snr, Ts, seeds, lrs, teacher, skip=(), **kw):
+    """The PyTorch trainer. Token models have their own output width, so they form a second group."""
+    E = np.full((len(CASES), len(Ts), len(lrs), seeds), np.nan)
+    use = [(i, c) for i, (n, c) in enumerate(CASES.items()) if n not in skip]
+    for grp in ([i for i, c in use if c[3].out_dim == 1], [i for i, c in use if c[3].out_dim > 1]):
+        cs = [Condition(c[3], c[0], snr, vol=c[4]) for i, c in use if i in grp]
         for t, T in enumerate(Ts):
             E[grp, t] = run(cs, T, teacher=teacher, lrs=lrs, seeds=seeds, seed=t, **kw)
             clock(f"  T={T}")
@@ -98,20 +95,24 @@ def mlp(lrs, seeds=n, **kw):
     return lambda: (T8, lrs, fast(0.02, T8, seeds, lrs, **kw))
 
 
-def net(lrs, teacher, **kw):
+def net(lrs, teacher, seeds=few, Ts=T5, steps=200, **kw):
     """PyTorch, SNR 0.05."""
     lrs = lrs[1:2] if q else lrs
-    return lambda: (T5, lrs, slow(0.05, T5, few, lrs, teacher, steps=200, **kw))
+    return lambda: (Ts, lrs, slow(0.05, Ts, seeds, lrs, teacher, steps=steps, **kw))
 
 
+# A small transformer needs about 400,000 samples before it finds this signal, so its ladder starts
+# where the others stop, and two of the seven choices are left out to pay for it.
+TF = dict(make_net=Transformers, width=24, depth=1, n_test=8192, skip=("MAE, Gaussian", "Huber, t3"))
+TF |= dict(Ts=T5) if q else dict(Ts=[4 * T for T in T5], seeds=4, steps=400)
 SETUPS = {
     "MLP, width 16": mlp(grid(4e-3, 5), width=16),
     "MLP, width 256": mlp(grid(1e-3, 4), seeds=few, width=256),
     "MLP, 4 layers": mlp(grid(2e-3, 6), depth=4),
     "MLP, SGD": mlp(grid(0.1, 7), sgd=True),
     "MLP, Muon": net([0.01, 0.03, 0.1], Teacher(), opt=Muon, make_net=MLPs, width=32),
-    "GRU": net([4e-3, 8e-3, 1.6e-2], SequenceTeacher(), make_net=GRUs, width=24, n_test=8192),
-    "Transformer": net([2e-3, 4e-3, 8e-3], SequenceTeacher(), make_net=Transformers, width=24, n_test=8192),
+    "GRU": net(grid(8e-3, 4), SequenceTeacher(), seeds=2 if q else 4, make_net=GRUs, width=24, n_test=8192),
+    "Transformer": net(grid(4e-3, 3), SequenceTeacher(), **TF),
 }
 for name, f in SETUPS.items():
     key = name.lower().replace(",", "").replace(" ", "_")
@@ -121,6 +122,8 @@ for name, f in SETUPS.items():
     ref, _ = tuned(E[0])
     out = []
     for (case, c), e in zip(CASES.items(), E):
+        if np.isnan(e).all():
+            continue
         cur, best = tuned(e)
         k, lo, hi = measure(Ts, ref, cur) if case != "MSE" else (1.0, 1.0, 1.0)
         out.append(
