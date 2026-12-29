@@ -1,4 +1,5 @@
 """Draw every static figure from results/*.json.   python scripts/figures.py [name ...]"""
+
 import json
 import sys
 from pathlib import Path
@@ -6,7 +7,6 @@ from pathlib import Path
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLocator
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,13 +14,42 @@ FIG = ROOT / "figures"
 INK, INK2, GRID, AXIS, PAPER = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
 BLUE, ORANGE, AQUA, GRAY = "#257de0", "#f47230", "#00b894", "#9a9a9a"
 RAMP = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0a2c5c"]  # one hue, light to dark
-SEQ = mpl.colors.LinearSegmentedColormap.from_list("blue", ["#0e3d7e", "#1b64be", "#338ced", "#84b9f3", "#cce3fd", "#f4f9ff"])
-mpl.rcParams.update({
-    "font.family": ["Inter", "DejaVu Sans"], "font.size": 9.5, "text.color": INK, "axes.labelcolor": INK2, "axes.labelsize": 9.5,
-    "xtick.color": INK2, "ytick.color": INK2, "xtick.labelsize": 8.5, "ytick.labelsize": 8.5, "axes.edgecolor": AXIS, "axes.linewidth": 0.8,
-    "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
-    "xtick.major.size": 0, "ytick.major.size": 0, "xtick.minor.size": 0, "ytick.minor.size": 0, "lines.linewidth": 2, "lines.solid_capstyle": "round",
-    "figure.facecolor": PAPER, "axes.facecolor": PAPER, "savefig.facecolor": PAPER, "legend.frameon": False, "legend.fontsize": 8.5, "svg.fonttype": "none"})
+SEQ = mpl.colors.LinearSegmentedColormap.from_list(
+    "blue", ["#0e3d7e", "#1b64be", "#338ced", "#84b9f3", "#cce3fd", "#f4f9ff"]
+)
+mpl.rcParams.update(
+    {
+        "font.family": ["Inter", "DejaVu Sans"],
+        "font.size": 9.5,
+        "text.color": INK,
+        "axes.labelcolor": INK2,
+        "axes.labelsize": 9.5,
+        "xtick.color": INK2,
+        "ytick.color": INK2,
+        "xtick.labelsize": 8.5,
+        "ytick.labelsize": 8.5,
+        "axes.edgecolor": AXIS,
+        "axes.linewidth": 0.8,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "grid.color": GRID,
+        "grid.linewidth": 0.8,
+        "axes.axisbelow": True,
+        "xtick.major.size": 0,
+        "ytick.major.size": 0,
+        "xtick.minor.size": 0,
+        "ytick.minor.size": 0,
+        "lines.linewidth": 2,
+        "lines.solid_capstyle": "round",
+        "figure.facecolor": PAPER,
+        "axes.facecolor": PAPER,
+        "savefig.facecolor": PAPER,
+        "legend.frameon": False,
+        "legend.fontsize": 8.5,
+        "svg.fonttype": "none",
+    }
+)
 
 
 def load(name):
@@ -28,7 +57,9 @@ def load(name):
 
 
 def title(ax, text, sub=None):
-    ax.text(0, 1.105 if sub else 1.04, text, transform=ax.transAxes, fontsize=11, fontweight=600, va="bottom", color=INK)
+    ax.text(
+        0, 1.105 if sub else 1.04, text, transform=ax.transAxes, fontsize=11, fontweight=600, va="bottom", color=INK
+    )
     if sub:
         ax.text(0, 1.03, sub, transform=ax.transAxes, fontsize=8.8, va="bottom", color=INK2)
 
@@ -42,8 +73,10 @@ def compact(v, _=None):
 
 def logticks(ax, which, ticks, fmt=compact):
     a = getattr(ax, f"{which}axis")
-    a.set_major_locator(FixedLocator(ticks)); a.set_minor_locator(NullLocator())
-    a.set_major_formatter(FuncFormatter(fmt)); a.set_minor_formatter(NullFormatter())
+    a.set_major_locator(FixedLocator(ticks))
+    a.set_minor_locator(NullLocator())
+    a.set_major_formatter(FuncFormatter(fmt))
+    a.set_minor_formatter(NullFormatter())
 
 
 def dots(ax, x, y, c, **k):
@@ -66,13 +99,26 @@ def collapse():
         for ax, x in ((a, np.array(r["T"])), (b, np.array(d["teff"]))):
             ax.plot(x, y, color=c)
             dots(ax, x, y, c, ms=6)
-        a.annotate(f"{float(s):g}", (r["T"][-1], y[-1]), xytext=(0, -13), textcoords="offset points", ha="center", fontsize=8.5, color=INK2)
+        a.annotate(
+            f"{float(s):g}",
+            (r["T"][-1], y[-1]),
+            xytext=(0, -13),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8.5,
+            color=INK2,
+        )
     a.annotate("signal-to-noise ratio of the labels", (2.5e4, 0.0465), fontsize=8.5, color=INK2, ha="left", va="top")
     for ax in (a, b):
-        ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(0.041, 0.23)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_ylim(0.041, 0.23)
         logticks(ax, "y", [0.05, 0.1, 0.2], lambda v, _: f"{100 * v:.0f}%")
-    logticks(a, "x", [1e3, 1e4, 1e5, 1e6, 1e7]); logticks(b, "x", [500, 1000, 2000, 5000, 10000, 20000])
-    a.set_ylabel("share of the true signal missed"); a.set_xlabel("training samples"); b.set_xlabel("training samples × signal-to-noise ratio")
+    logticks(a, "x", [1e3, 1e4, 1e5, 1e6, 1e7])
+    logticks(b, "x", [500, 1000, 2000, 5000, 10000, 20000])
+    a.set_ylabel("share of the true signal missed")
+    a.set_xlabel("training samples")
+    b.set_xlabel("training samples × signal-to-noise ratio")
     title(a, "Six noise levels, six learning curves", "from 50% noise to 99.7% noise")
     title(b, "The same runs, one curve", "a sample is worth its signal-to-noise ratio")
     out(fig, "collapse")
@@ -85,30 +131,269 @@ def regimes():
     ax = fig.add_subplot(gs[0])
     r = d["loss_vs_snr"]
     x, y = [v["snr"] for v in r], np.array([[v["price"], v["lo"], v["hi"]] for v in r])
-    ax.axhline(2, color=INK2, lw=1.2, ls=(0, (5, 3))); ax.text(11, 2.03, "weak-signal theory, 2.0", fontsize=8.3, color=INK2, va="bottom", ha="left")
-    ax.fill_between(x, y[:, 1], y[:, 2], color=BLUE, alpha=0.12, lw=0); ax.plot(x, y[:, 0], color=BLUE); dots(ax, x, y[:, 0], BLUE)
-    ax.set_xscale("log"); ax.invert_xaxis(); ax.set_ylim(0.75, 2.25); logticks(ax, "x", [10, 1, 0.1, 0.01], lambda v, _: f"{v:g}")
-    ax.set_xlabel("signal-to-noise ratio of the labels"); ax.set_ylabel("price of the robust loss")
+    ax.axhline(2, color=INK2, lw=1.2, ls=(0, (5, 3)))
+    ax.text(11, 2.03, "weak-signal theory, 2.0", fontsize=8.3, color=INK2, va="bottom", ha="left")
+    ax.fill_between(x, y[:, 1], y[:, 2], color=BLUE, alpha=0.12, lw=0)
+    ax.plot(x, y[:, 0], color=BLUE)
+    dots(ax, x, y[:, 0], BLUE)
+    ax.set_xscale("log")
+    ax.invert_xaxis()
+    ax.set_ylim(0.75, 2.25)
+    logticks(ax, "x", [10, 1, 0.1, 0.01], lambda v, _: f"{v:g}")
+    ax.set_xlabel("signal-to-noise ratio of the labels")
+    ax.set_ylabel("price of the robust loss")
     title(ax, "When does the loss matter?", "only when labels are noisy")
     maps = [np.array(m["missed"], float) for m in d["maps"]]
     lo, hi = np.log(0.085), np.log(0.4)
     for i, (m, g) in enumerate(zip(d["maps"], maps)):
-        ax = fig.add_subplot(gs[2 + i]); ax.grid(False)
+        ax = fig.add_subplot(gs[2 + i])
+        ax.grid(False)
         ax.pcolormesh(np.log(g), cmap=SEQ, vmin=lo, vmax=hi, edgecolors=PAPER, lw=1.2)
         j = np.unravel_index(g.argmin(), g.shape)
         ax.plot(j[1] + 0.5, j[0] + 0.5, "o", ms=6, mfc=PAPER, mec=INK, mew=1.2)
-        ax.set_yticks(np.arange(len(g)) + 0.5, [f"{b:.1f}" if b < 10 else f"{b:.0f}" if b < 1000 else f"{b / 1000:.1f}k" for b in m["batch"]])
+        ax.set_yticks(
+            np.arange(len(g)) + 0.5,
+            [f"{b:.1f}" if b < 10 else f"{b:.0f}" if b < 1000 else f"{b / 1000:.1f}k" for b in m["batch"]],
+        )
         ax.set_xticks(np.arange(len(d["lrs"]))[::2] + 0.5, [f"{v:g}" for v in d["lrs"][::2]], fontsize=7.6)
         ax.set_xlabel("learning rate")
         if i == 0:
             ax.set_ylabel("batch size", labelpad=2)
-            ax.text(0, 1.105, "Noise moves the batch axis and nothing else", transform=ax.transAxes, fontsize=11, fontweight=600, va="bottom")
-        ax.text(0, 1.03, f"SNR {m['snr']:g}" + (" (darker is better)" if i == 0 else ""), transform=ax.transAxes, fontsize=8.8, va="bottom", color=INK2)
+            ax.text(
+                0,
+                1.105,
+                "Noise moves the batch axis and nothing else",
+                transform=ax.transAxes,
+                fontsize=11,
+                fontweight=600,
+                va="bottom",
+            )
+        ax.text(
+            0,
+            1.03,
+            f"SNR {m['snr']:g}" + (" (darker is better)" if i == 0 else ""),
+            transform=ax.transAxes,
+            fontsize=8.8,
+            va="bottom",
+            color=INK2,
+        )
         ax.tick_params(axis="y", labelsize=7.6, pad=1)
     out(fig, "regimes")
 
 
-ALL = {k: v for k, v in list(globals().items()) if callable(v) and k in ("collapse", "regimes")}
+def _identity(ax, lo, hi, ticks):
+    ax.plot([lo, hi], [lo, hi], color=INK2, lw=1.1, zorder=1)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    logticks(ax, "x", ticks, lambda v, _: f"{v:g}")
+    logticks(ax, "y", ticks, lambda v, _: f"{v:g}")
+    ax.set_aspect("equal")
+
+
+def _points(ax, rows, color, label, marker="o", x="predicted", y="measured", ms=6.5):
+    v = np.array([(r[x], r[y], r["lo"], r["hi"]) for r in rows if r[y] and r["lo"] and r["hi"]], float)
+    ax.vlines(v[:, 0], v[:, 2], v[:, 3], color=color, alpha=0.3, lw=1.2, zorder=2)
+    ax.plot(v[:, 0], v[:, 1], marker, ms=ms, mfc=color, mec=PAPER, mew=1.0, label=label, zorder=3, ls="none")
+
+
+def prices():
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.4, 4.5), gridspec_kw={"wspace": 0.24})
+    rows = load("synth_prices")["rows"][1:]
+    tok, raw = [r for r in rows if "tokens" in r["choice"]], [r for r in rows if "raw" in r["choice"]]
+    _points(a, [r for r in rows if r not in tok and r not in raw], BLUE, "robust and sign losses")
+    _points(a, [r for r in tok if r["readout"] == "matched"], ORANGE, "tokens, cross-entropy")
+    _points(a, raw, AQUA, "raw returns")
+    fam = {
+        BLUE: ("other widths and depths", "o", ["mlp_width_16", "mlp_width_256", "mlp_4_layers"]),
+        ORANGE: ("SGD, Muon", "s", ["mlp_sgd", "mlp_muon"]),
+        AQUA: ("GRU, transformer", "^", ["gru", "transformer"]),
+    }
+    for c, (name, m, keys) in fam.items():
+        have = [k for k in keys if (ROOT / "results" / f"synth_arch_{k}.json").exists()]
+        if have:
+            _points(b, [r for k in have for r in load(f"synth_arch_{k}")["rows"][1:]], c, name, m, ms=7)
+    for ax, sub, head in (
+        (a, "eleven choices, five noise laws", "Predicted from the noise, measured by training"),
+        (b, "seven choices, seven other setups", "The price belongs to the label, not the network"),
+    ):
+        _identity(ax, 0.1, 4.2, [0.125, 0.25, 0.5, 1, 2, 4])
+        ax.set_xlabel("predicted price")
+        ax.legend(loc="upper left", handletextpad=0.2, borderpad=0)
+        title(ax, head, sub)
+    a.set_ylabel("measured price")
+    out(fig, "prices")
+
+
+def readout():
+    d, t = load("synth_readout"), load("synth_tokens")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.8, 3.7), gridspec_kw={"wspace": 0.26})
+    K = [v["K"] for v in t["theory"]]
+    for key, c, name in (("matched", BLUE, "matched readout"), ("mean", ORANGE, "expected value")):
+        a.plot(K, [v[key] for v in t["theory"]], color=c, lw=1.5, ls=(0, (5, 3)))
+        v = np.array([(r["K"], r[key]["measured"], r[key]["lo"], r[key]["hi"]) for r in t["rows"]], float)
+        a.vlines(v[:, 0] * (1.03 if key == "mean" else 0.97), v[:, 2], v[:, 3], color=c, alpha=0.35, lw=1.3)
+        dots(a, v[:, 0] * (1.03 if key == "mean" else 0.97), v[:, 1], c)
+        a.text(290, t["theory"][-2][key], f"{name},\nlinear theory", fontsize=8.3, color=INK2, va="center")
+    a.set_xscale("log")
+    logticks(a, "x", [2, 4, 8, 16, 32, 64, 128, 256], lambda v, _: f"{v:g}")
+    a.set_xlim(1.8, 900)
+    a.set_ylim(0.9, 2.3)
+    a.set_xlabel("number of tokens")
+    a.set_ylabel("price, relative to squared error")
+    title(a, "Networks ignore the readout trap", "dots: trained networks, both readouts")
+    for (model, m), c in zip(d["models"].items(), (GRAY, BLUE)):
+        b.plot(d["T"], m["one_axis"], color=c)
+        dots(b, d["T"], m["one_axis"], c)
+        b.text(d["T"][-1] * 1.12, m["one_axis"][-1], model.replace(" ", "\n", 1), fontsize=8.5, color=INK2, va="center")
+    b.set_xscale("log")
+    b.set_xlim(d["T"][0] * 0.8, d["T"][-1] * 3.4)
+    b.set_ylim(0, 1.05)
+    logticks(b, "x", [2e4, 5e4, 1e5, 2e5, 4e5])
+    b.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:.0f}%"))
+    b.set_xlabel("training samples")
+    title(b, "Because all outputs learn one direction", "share of the 64 logits' variance along a single axis")
+    out(fig, "readout")
+
+
+def width():
+    d = load("synth_width")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.6, 3.6), gridspec_kw={"wspace": 0.24})
+    for c, w, i in zip(RAMP[:5], d["widths"], range(5)):
+        for r, ls in zip(d["runs"].values(), ("-", (0, (1, 1.6)))):
+            a.plot(d["teff"], r["missed"][i], color=c, ls=ls, lw=1.8)
+        a.text(d["teff"][-1] * 1.1, d["runs"]["0.3"]["missed"][i][-1], f"{w}", fontsize=8.3, color=INK2, va="center")
+    a.set_xscale("log")
+    a.set_yscale("log")
+    logticks(a, "x", [300, 1000, 3000, 10000, 30000])
+    logticks(a, "y", [0.05, 0.1, 0.2, 0.5], lambda v, _: f"{100 * v:.0f}%")
+    a.set_xlim(200, 60000)
+    a.set_xlabel("training samples × signal-to-noise ratio")
+    a.set_ylabel("share of the true signal missed")
+    title(a, "Five widths, two noise levels", "solid: SNR 0.3, dotted: SNR 0.03")
+    for (s, r), c, m in zip(d["runs"].items(), (BLUE, ORANGE), ("o", "s")):
+        b.plot(np.array(r["budget"]) * float(s), r["best_params"], m, ms=8, mfc=c, mec=PAPER, mew=1.2, label=f"SNR {s}")
+    b.set_xscale("log")
+    b.set_yscale("log")
+    b.set_xlabel("compute (parameters × samples) × signal-to-noise ratio")
+    b.set_ylabel("best number of parameters")
+    logticks(b, "y", d["params"], lambda v, _: compact(round(v, -2)))
+    b.legend(loc="upper left")
+    title(b, "A noisy budget buys a smaller network", "best size for each compute budget")
+    out(fig, "width")
+
+
+SHOW = [
+    "raw returns",
+    "clipped at 3",
+    "Huber",
+    "direction only",
+    "Student-t",
+    "3 tokens",
+    "16 tokens, mean",
+    "16 tokens, matched",
+    "best label, return only",
+    "realised-vol label",
+    "shorter horizon",
+    "best label, price path",
+    "best label, path and flow",
+]
+
+
+def market_prices():
+    d = load("market_measured_prices")
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.6), sharey=True, gridspec_kw={"wspace": 0.08})
+    names = SHOW[1:]
+    for ax, h in zip(axes, (10, 30, 60)):
+        ax.axvline(1, color=AXIS, lw=1)
+        for i, n in enumerate(names):
+            y = len(names) - 1 - i
+            r = [c for c in d["rows"] if c["h"] == h and c["choice"] == n]
+            m = np.array([c["measured"] for c in r if c["measured"]], float)
+            k = np.exp(np.mean(np.log([c["kappa"] for c in r])))
+            ax.plot([k], [y + 0.16], "o", ms=7.5, mfc=PAPER, mec=BLUE, mew=1.8, zorder=4)
+            if len(m) > 1:
+                g, se = np.mean(np.log(m)), np.std(np.log(m), ddof=1) / np.sqrt(len(m))
+                ax.hlines(y - 0.16, np.exp(g - 1.65 * se), np.exp(g + 1.65 * se), color=ORANGE, lw=2.2, alpha=0.45)
+                dots(ax, [np.exp(g)], [y - 0.16], ORANGE, ms=7.5)
+        ax.set_xscale("log")
+        ax.set_xlim(0.18, 32)
+        logticks(ax, "x", [0.25, 0.5, 1, 2, 4, 8, 16], lambda v, _: f"{v:g}")
+        ax.set_yticks(range(len(names)), names[::-1])
+        ax.tick_params(axis="y", labelcolor=INK, labelsize=9)
+        title(ax, f"{h} seconds")
+        ax.set_xlabel("price, relative to squared error")
+    axes[0].plot([], [], "o", ms=7.5, mfc=PAPER, mec=BLUE, mew=1.8, label="registered before training")
+    axes[0].plot([], [], "o", ms=7.5, mfc=ORANGE, mec=PAPER, label="measured, ten markets")
+    fig.legend(
+        *axes[0].get_legend_handles_labels(), loc="upper right", bbox_to_anchor=(0.9, 1.035), ncols=2, handletextpad=0.3
+    )
+    out(fig, "market_prices")
+
+
+def market_curves(h=60, choice="best label, path and flow"):
+    d = load("market_measured_prices")["curves"]
+    keys = [k for k in d if k.endswith(f"|{h}")]
+    fig, axes = plt.subplots(2, 5, figsize=(12, 5), sharex=True, gridspec_kw={"wspace": 0.26, "hspace": 0.34})
+    for ax, k in zip(axes.flat, keys):
+        c = d[k]
+        i, T = c["names"].index(choice), np.array(c["T"])
+        ax.plot(T, c["ic"][0], color=GRAY)
+        ax.plot(T, np.array(c["predicted"][i], float), color=BLUE, ls=(0, (5, 3)), lw=1.8)
+        dots(ax, T, c["ic"][i], ORANGE, ms=6.5)
+        ax.set_xscale("log")
+        logticks(ax, "x", [3e3, 3e4, 3e5])
+        lo, hi = ax.get_ylim()
+        step = next(q for q in (0.002, 0.005, 0.01, 0.02, 0.05) if (hi - lo) / q <= 5)
+        ax.set_yticks(np.arange(np.ceil(lo / step), np.floor(hi / step) + 1) * step)
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _, d=3 if step < 0.01 else 2: f"{v:.{d}f}"))
+        ax.text(0, 1.03, k.split("USDT")[0], transform=ax.transAxes, fontsize=10, fontweight=600)
+        ax.text(
+            0.98,
+            0.05,
+            f"{c['kappa'][i]:.0f}× data\n{c['A'][i]:.2f}× IC",
+            transform=ax.transAxes,
+            fontsize=8.3,
+            color=INK2,
+            ha="right",
+        )
+    for ax in axes[1]:
+        ax.set_xlabel("training samples")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("IC on test days")
+    axes[0, 0].plot([], [], color=GRAY, label="squared error, measured")
+    axes[0, 0].plot([], [], color=BLUE, ls=(0, (5, 3)), label="path-and-flow label, registered")
+    axes[0, 0].plot([], [], "o", ms=6.5, mfc=ORANGE, mec=PAPER, label="path-and-flow label, measured")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 0.995), ncols=3)
+    out(fig, "market_curves")
+
+
+def payoff():
+    d = load("market_twostep")
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.7), sharey=True, gridspec_kw={"wspace": 0.1})
+    for ax, h in zip(axes, ("10", "30", "60")):
+        r = d[h]
+        x = np.array(r["share"])
+        ax.axhline(0, color=GRAY, lw=2)
+        for k, c in (("path label", BLUE), ("two-step", ORANGE)):
+            ax.fill_between(x, r[k]["lo"], r[k]["hi"], color=c, alpha=0.13, lw=0)
+            ax.plot(x, r[k]["gain"], color=c)
+            dots(ax, x, r[k]["gain"], c, ms=6)
+        ax.set_xscale("log")
+        logticks(ax, "x", [1, 1 / 4, 1 / 16, 1 / 64, 1 / 256], lambda v, _: "all" if v > 0.9 else f"1/{1 / v:.0f}")
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{100 * v:+.0f}%" if v else "0"))
+        ax.set_xlabel("share of the training data")
+        title(ax, f"{h} seconds")
+    axes[0].set_ylabel("IC gain over squared error")
+    axes[0].plot([], [], color=BLUE, label="path-and-flow label alone")
+    axes[0].plot([], [], color=ORANGE, label="then fine-tuned on the return")
+    axes[0].plot([], [], color=GRAY, label="squared error")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper right", bbox_to_anchor=(0.9, 1.06), ncols=3)
+    out(fig, "payoff")
+
+
+ALL = {f.__name__: f for f in (collapse, regimes, prices, readout, width, market_prices, market_curves, payoff)}
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
         ALL[n]()
