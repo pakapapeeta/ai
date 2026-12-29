@@ -161,7 +161,7 @@ coming, at <!--n:AN_10_absolute_error-->0.58<!--/n--> for 10 seconds where ridge
 This test was planned but not registered. The prices in it are the registered ones.
 [`market_rawflow.py`](../experiments/market_rawflow.py) takes the 104 features away and gives the networks
 bars of raw order flow. The labels and their registered prices stay. Alignment is measured again on the new
-input. Over <!--n:raw_count-->54<!--/n--> comparisons at three horizons, registered and measured price have a log-correlation of
+input. Over <!--n:raw_count-->54<!--/n--> comparisons (Bitcoin, Ether and Solana, whose bars were kept, at three horizons), registered and measured price have a log-correlation of
 <!--n:raw_corr-->0.93<!--/n--> and a median error of <!--n:raw_price_err-->18%<!--/n-->. The formula misses the IC by <!--n:raw_err-->2.8%<!--/n--> in the median, against
 <!--n:raw_null-->4.5%<!--/n--> for assuming that the choice makes no difference.
 

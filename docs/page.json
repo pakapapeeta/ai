@@ -13,7 +13,7 @@
  "market": [
   "Ten crypto futures, every change of the best quote and every trade from May 2023 to March 2024. For each market, horizon and training choice two numbers were committed before the networks were trained. One is the price κ. The other is the alignment A, which measures bias: how useful the thing a label teaches is for the return you want. With the squared-error curve they fix every other learning curve in advance.",
   "Over {law_points} combinations the formula misses the measured correlation by {law_error} in the median, calls the direction of large changes right {sign_right_big} of the time and explains {law_r2} of the variation in gains. The chart shows averages over markets. With little data they sit on the line. With all of it the formula still ranks the choices but is too kind to them, by about {avg_bias_full} points.",
-  "The same prices held when networks were given raw order flow in place of engineered features: over {raw_count} comparisons registered and measured price have a log-correlation of {raw_corr}, and at 30 seconds the best label changes the correlation by {raw_small_30_best_label_path_and_flow} with little data and {raw_full_30_best_label_path_and_flow} with all of it.",
+  "The same prices held when networks were given raw order flow in place of engineered features: over {raw_count} comparisons in Bitcoin, Ether and Solana, registered and measured price have a log-correlation of {raw_corr}, and at 30 seconds the best label changes the correlation by {raw_small_30_best_label_path_and_flow} with little data and {raw_full_30_best_label_path_and_flow} with all of it.",
   "Below, pick a market, a horizon and a row of the table to see its learning curve."
  ],
  "rules": [
